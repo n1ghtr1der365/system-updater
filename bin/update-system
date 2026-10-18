@@ -1,40 +1,86 @@
 #!/usr/bin/env bash
-# Manuelles 1-Klick-Update für Terminal (DNF5/DNF + Flatpak)
+# Manuelles 1-Klick-Update für Terminal (DNF5/DNF/APT + Flatpak + Snap)
 set -euo pipefail
 
-echo "=========================================="
-echo "  Starte System- und App-Aktualisierung   "
-echo "=========================================="
-echo ""
+# --- Terminal-Farben & Stile (nur bei interaktivem Terminal) ---
+if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
+    CLR_RESET="\033[0m"
+    CLR_BOLD="\033[1m"
+    CLR_CYAN="\033[1;36m"
+    CLR_GREEN="\033[1;32m"
+    CLR_RED="\033[1;31m"
+    CLR_GRAY="\033[0;90m"
+else
+    CLR_RESET=""
+    CLR_BOLD=""
+    CLR_CYAN=""
+    CLR_GREEN=""
+    CLR_RED=""
+    CLR_GRAY=""
+fi
 
-# Native Paketmanager erkennen & aktualisieren
+# Header
+echo -e "${CLR_CYAN}==========================================${CLR_RESET}"
+echo -e "${CLR_BOLD}  Starte System- und App-Aktualisierung   ${CLR_RESET}"
+echo -e "${CLR_CYAN}==========================================${CLR_RESET}"
+
+# Sudo vorab abfragen, damit die Passwortabfrage nicht die Formatierung zerschneidet
+if [ "${EUID:-$(id -u)}" -ne 0 ]; then
+    sudo -v
+fi
+
+# Hilfsfunktion für formatierte Abschnitte
+run_step() {
+    local title="$1"
+    shift
+
+    echo ""
+    echo -e "${CLR_CYAN}╭── [ ${title} ]${CLR_RESET}"
+
+    set +e
+    if sed --version 2>&1 | grep -q "GNU"; then
+        "$@" 2>&1 | sed -u "s/^/${CLR_GRAY}│  ${CLR_RESET}/"
+    else
+        "$@" 2>&1 | sed "s/^/${CLR_GRAY}│  ${CLR_RESET}/"
+    fi
+    local status=${PIPESTATUS[0]}
+    set -e
+
+    if [ "$status" -eq 0 ]; then
+        echo -e "${CLR_GREEN}╰── ✔ Fertig${CLR_RESET}"
+    else
+        echo -e "${CLR_RED}╰── ✘ Fehlgeschlagen (Code: ${status})${CLR_RESET}"
+    fi
+    return "$status"
+}
+
+# --- 1. Native Paketmanager erkennen & aktualisieren ---
 if command -v dnf5 &>/dev/null; then
-    sudo dnf5 upgrade --refresh -y
+    run_step "DNF5: System aktualisieren" sudo dnf5 upgrade --refresh -y
 elif command -v dnf &>/dev/null; then
-    sudo dnf upgrade --refresh -y
+    run_step "DNF: System aktualisieren" sudo dnf upgrade --refresh -y
 elif command -v apt &>/dev/null; then
-    sudo apt update && sudo apt upgrade -y
+    run_step "APT: Paketlisten aktualisieren" sudo apt update
+    run_step "APT: Pakete aktualisieren" sudo apt upgrade -y
 elif command -v pacman &>/dev/null; then
-    sudo pacman -Syu --noconfirm
+    run_step "Pacman: System aktualisieren" sudo pacman -Syu --noconfirm
 elif command -v zypper &>/dev/null; then
-    sudo zypper refresh && sudo zypper update -y
+    run_step "Zypper: Repositories auffrischen" sudo zypper refresh
+    run_step "Zypper: Pakete aktualisieren" sudo zypper update -y
 fi
 
-# Flatpak aktualisieren falls installiert
+# --- 2. Flatpak aktualisieren falls installiert ---
 if command -v flatpak &>/dev/null; then
-    echo ""
-    echo "--- Aktualisiere Flatpak Apps ---"
-    flatpak update -y
+    run_step "Flatpak: Apps aktualisieren" flatpak update -y
 fi
 
-# Snap aktualisieren falls installiert
+# --- 3. Snap aktualisieren falls installiert ---
 if command -v snap &>/dev/null; then
-    echo ""
-    echo "--- Aktualisiere Snap Pakete ---"
-    sudo snap refresh
+    run_step "Snap: Pakete aktualisieren" sudo snap refresh
 fi
 
+# Footer
 echo ""
-echo "=========================================="
-echo "  Fertig! System ist auf dem neuesten Stand."
-echo "=========================================="
+echo -e "${CLR_CYAN}==========================================${CLR_RESET}"
+echo -e "${CLR_GREEN}  Fertig! System ist auf dem neuesten Stand.${CLR_RESET}"
+echo -e "${CLR_CYAN}==========================================${CLR_RESET}"
