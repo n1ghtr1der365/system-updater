@@ -79,7 +79,8 @@ update-system
 ./install.sh status
 
 # Deinstallieren:
-./install.sh uninstall
+./uninstall.sh
+# (oder: ./install.sh uninstall)
 ```
 
 ---
