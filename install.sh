@@ -58,6 +58,12 @@ uninstall() {
     echo "==> Entferne Skripte aus ~/.local/bin..."
     rm -f "${BIN_DIR}/check-updates.sh" "${BIN_DIR}/update-system"
 
+    echo "==> Entferne installierte Dokumentation..."
+    rm -f "${DOCS_DIR}/Fedora_Versions_Upgrade_Anleitung.md" "${DOCS_DIR}/ANPASSUNG_ANDERES_LINUX_SYSTEM.md"
+
+    echo "==> Entferne Cache-Dateien..."
+    rm -f "${HOME}/.cache/fedora-upgrade-last-notified"
+
     echo "==> Deinstallation abgeschlossen."
 }
 
