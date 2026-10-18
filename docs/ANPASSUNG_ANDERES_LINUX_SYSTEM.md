@@ -149,3 +149,20 @@ Nach jeder Änderung an Systemd-Dateien ausführen:
 ```bash
 ./install.sh install
 ```
+
+---
+
+## 7. Wichtiger Fallstrick: Flatpak-Prüfung (`remote-ls` vs. `flatpak update`)
+
+> [!WARNING]
+> **Niemals `flatpak remote-ls --updates` zur Update-Prüfung in Skripten verwenden!**
+
+* **Warum?**  
+  Auf vielen Distributionen (insbesondere Fedora mit Fedora- und Flathub-Remotes) führt `flatpak remote-ls --updates` zu hartnäckigen **Fehlalarmen (False Positives)**: Wenn das Remote Metadaten-Refs aktualisiert hat, listet `remote-ls` die Pakete als "Update", obwohl lokal bereits exakt dieselbe Version und derselbe Commit installiert sind.
+* **Die richtige Methode:**  
+  Immer `echo "n" | LC_ALL=C flatpak update 2>&1` verwenden.  
+  Flatpak prüft dabei die echten OSTree-Commit-Hashes und meldet zuverlässig:
+  - Bei keinen Updates: `Nothing to update.` oder `Nothing to do.`
+  - Bei echten Updates: Liste der Pakete mit Zeilennummern (`1.`, `2.`), die gezählt werden können.
+  - Dank `LC_ALL=C` ist die Textprüfung auf jedem System und bei jeder Sprache garantiert stabil.
+

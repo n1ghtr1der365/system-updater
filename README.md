@@ -59,6 +59,7 @@ update-system
 ## Besonderheiten & Dual-Boot / BitLocker Absicherung
 
 - **Resilient nach Standby:** Verhindert Fehlalarme beim Aufklappen des Laptops durch die intelligente Ping-Warteschleife.
+- **Zuverlässige Flatpak-Erkennung:** Verwendet `echo "n" | LC_ALL=C flatpak update` statt `flatpak remote-ls --updates`. Dies verhindert False Positives (Metadaten-Ref-Bumps trotz identischer App-Versionen) und garantiert Sprachunabhängigkeit.
 - **Keine Hintergrund-Blockaden:** Updates werden nie heimlich im Hintergrund ohne Root-Passwort eingespielt. Der Nutzer behält die Kontrolle, sieht im Ptyxis-Terminal genau was passiert und kann sein Passwort sicher eingeben.
 - **Bodhi-API Direktabfrage:** Statt unzuverlässiger Heuristiken fragt ein Python-Einzeiler direkt den Release-Status von Fedora ab.
 - **Dual-Boot mit Windows BitLocker:**

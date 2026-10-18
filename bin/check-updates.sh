@@ -72,6 +72,9 @@ elif [ "$PKG_TYPE" = "RPM" ] && command -v zypper &>/dev/null; then
 fi
 
 # 3. Prüfen auf Flatpak Updates (sprachneutral via LC_ALL=C)
+# HINWEIS: Niemals 'flatpak remote-ls --updates' verwenden!
+# Auf Fedora/Flathub führt remote-ls zu False Positives (Metadaten-Ref-Bumps trotz identischer App-Version).
+# 'echo n | LC_ALL=C flatpak update' prüft die echten Commit-Hashes und ist immun gegen Fehlalarme.
 FLATPAK_AVAILABLE=0
 FLATPAK_COUNT=0
 if command -v flatpak &>/dev/null; then
