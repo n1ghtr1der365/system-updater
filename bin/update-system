@@ -4,12 +4,12 @@ set -euo pipefail
 
 # --- Terminal-Farben & Stile (nur bei interaktivem Terminal) ---
 if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
-    CLR_RESET="\033[0m"
-    CLR_BOLD="\033[1m"
-    CLR_CYAN="\033[1;36m"
-    CLR_GREEN="\033[1;32m"
-    CLR_RED="\033[1;31m"
-    CLR_GRAY="\033[0;90m"
+    CLR_RESET=$'\e[0m'
+    CLR_BOLD=$'\e[1m'
+    CLR_CYAN=$'\e[1;36m'
+    CLR_GREEN=$'\e[1;32m'
+    CLR_RED=$'\e[1;31m'
+    CLR_GRAY=$'\e[0;90m'
 else
     CLR_RESET=""
     CLR_BOLD=""
@@ -59,6 +59,9 @@ if command -v dnf5 &>/dev/null; then
     run_step "DNF5: System aktualisieren" sudo dnf5 upgrade --refresh -y
 elif command -v dnf &>/dev/null; then
     run_step "DNF: System aktualisieren" sudo dnf upgrade --refresh -y
+elif command -v apt-get &>/dev/null; then
+    run_step "APT: Paketlisten aktualisieren" sudo apt-get update
+    run_step "APT: Pakete aktualisieren" sudo apt-get upgrade -y
 elif command -v apt &>/dev/null; then
     run_step "APT: Paketlisten aktualisieren" sudo apt update
     run_step "APT: Pakete aktualisieren" sudo apt upgrade -y
