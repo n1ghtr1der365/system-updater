@@ -18,29 +18,56 @@ if [ "$ONLINE" -eq 0 ]; then
     exit 0
 fi
 
-# 2. Paketmanager ermitteln (DNF5 oder DNF)
+# 2. Paketmanager ermitteln (DNF5, DNF, APT, Pacman, Zypper)
 DNF_BIN=""
+PKG_TYPE="System"
+SYS_AVAILABLE=0
+SYS_COUNT=0
+
 if command -v dnf5 &>/dev/null; then
     DNF_BIN="dnf5"
+    PKG_TYPE="RPM"
 elif command -v dnf &>/dev/null; then
     DNF_BIN="dnf"
+    PKG_TYPE="RPM"
+elif command -v apt-get &>/dev/null; then
+    PKG_TYPE="DEB"
+elif command -v pacman &>/dev/null; then
+    PKG_TYPE="Arch"
+elif command -v zypper &>/dev/null; then
+    PKG_TYPE="RPM"
 fi
-
-RPM_AVAILABLE=0
-RPM_COUNT=0
 
 if [ -n "$DNF_BIN" ]; then
     # DNF Exit-Code 100 bedeutet: Updates vorhanden
     if ! "$DNF_BIN" check-upgrade --refresh >/dev/null 2>&1; then
         EXIT_CODE=$?
         if [ "$EXIT_CODE" -eq 100 ]; then
-            RPM_AVAILABLE=1
-            # Sprachneutral mit LC_ALL=C parsen
-            RPM_COUNT=$(LC_ALL=C "$DNF_BIN" check-upgrade -q 2>/dev/null | grep -E '^[a-zA-Z0-9._+-]+\.[a-z0-9_]+' | wc -l || true)
-            if [ "${RPM_COUNT:-0}" -eq 0 ]; then
-                RPM_COUNT=1
+            SYS_AVAILABLE=1
+            SYS_COUNT=$(LC_ALL=C "$DNF_BIN" check-upgrade -q 2>/dev/null | grep -E '^[a-zA-Z0-9._+-]+\.[a-z0-9_]+' | wc -l || true)
+            if [ "${SYS_COUNT:-0}" -eq 0 ]; then
+                SYS_COUNT=1
             fi
         fi
+    fi
+elif [ "$PKG_TYPE" = "DEB" ]; then
+    # apt-get -s upgrade simuliert ein Upgrade sprachunabhängig ohne root-Rechte
+    APT_UPGRADABLE=$(LC_ALL=C apt-get -s upgrade 2>/dev/null | grep -oP '^\d+(?= upgraded)' || echo 0)
+    if [ "${APT_UPGRADABLE:-0}" -gt 0 ]; then
+        SYS_AVAILABLE=1
+        SYS_COUNT="${APT_UPGRADABLE}"
+    fi
+elif [ "$PKG_TYPE" = "Arch" ] && command -v checkupdates &>/dev/null; then
+    ARCH_COUNT=$(checkupdates 2>/dev/null | wc -l || echo 0)
+    if [ "${ARCH_COUNT:-0}" -gt 0 ]; then
+        SYS_AVAILABLE=1
+        SYS_COUNT="${ARCH_COUNT}"
+    fi
+elif [ "$PKG_TYPE" = "RPM" ] && command -v zypper &>/dev/null; then
+    ZYPPER_COUNT=$(zypper -q list-updates 2>/dev/null | grep -E 'v \|' | wc -l || echo 0)
+    if [ "${ZYPPER_COUNT:-0}" -gt 0 ]; then
+        SYS_AVAILABLE=1
+        SYS_COUNT="${ZYPPER_COUNT}"
     fi
 fi
 
@@ -67,18 +94,18 @@ launch_terminal() {
     elif command -v konsole &>/dev/null; then
         konsole --title="System-Aktualisierung" -e bash -c "$cmd"
     elif command -v xfce4-terminal &>/dev/null; then
-        xfce4-terminal --title="System-Aktualisierung" -e "bash -c '$cmd'"
+        xfce4-terminal --title="System-Aktualisierung" -x bash -c "$cmd"
     elif command -v xterm &>/dev/null; then
         xterm -title "System-Aktualisierung" -e bash -c "$cmd"
     fi
 }
 
 # 5. Wenn reguläre Updates verfügbar sind: Interaktive Benachrichtigung
-if [ "$RPM_AVAILABLE" -eq 1 ] || [ "$FLATPAK_AVAILABLE" -eq 1 ]; then
-    if [ "$RPM_AVAILABLE" -eq 1 ] && [ "$FLATPAK_AVAILABLE" -eq 1 ]; then
-        MSG="Es sind ${RPM_COUNT} System- (RPM) und ${FLATPAK_COUNT} App-Aktualisierungen (Flatpak) verfügbar."
-    elif [ "$RPM_AVAILABLE" -eq 1 ]; then
-        MSG="Es sind ${RPM_COUNT} System-Aktualisierungen verfügbar."
+if [ "$SYS_AVAILABLE" -eq 1 ] || [ "$FLATPAK_AVAILABLE" -eq 1 ]; then
+    if [ "$SYS_AVAILABLE" -eq 1 ] && [ "$FLATPAK_AVAILABLE" -eq 1 ]; then
+        MSG="Es sind ${SYS_COUNT} System- (${PKG_TYPE}) und ${FLATPAK_COUNT} App-Aktualisierungen (Flatpak) verfügbar."
+    elif [ "$SYS_AVAILABLE" -eq 1 ]; then
+        MSG="Es sind ${SYS_COUNT} System-Aktualisierungen (${PKG_TYPE}) verfügbar."
     else
         MSG="Es sind ${FLATPAK_COUNT} Aktualisierungen für deine installierten Apps (Flatpak) verfügbar."
     fi
@@ -97,12 +124,27 @@ if [ "$RPM_AVAILABLE" -eq 1 ] || [ "$FLATPAK_AVAILABLE" -eq 1 ]; then
         UPGRADE_CMD=""
         if [ -n "$DNF_BIN" ]; then
             UPGRADE_CMD="sudo ${DNF_BIN} upgrade --refresh -y"
+        elif command -v apt &>/dev/null; then
+            UPGRADE_CMD="sudo apt update && sudo apt upgrade -y"
+        elif command -v pacman &>/dev/null; then
+            UPGRADE_CMD="sudo pacman -Syu"
+        elif command -v zypper &>/dev/null; then
+            UPGRADE_CMD="sudo zypper refresh && sudo zypper update -y"
         fi
+
         if command -v flatpak &>/dev/null; then
             if [ -n "$UPGRADE_CMD" ]; then
                 UPGRADE_CMD="${UPGRADE_CMD} && flatpak update -y"
             else
                 UPGRADE_CMD="flatpak update -y"
+            fi
+        fi
+
+        if command -v snap &>/dev/null; then
+            if [ -n "$UPGRADE_CMD" ]; then
+                UPGRADE_CMD="${UPGRADE_CMD} && sudo snap refresh"
+            else
+                UPGRADE_CMD="sudo snap refresh"
             fi
         fi
 

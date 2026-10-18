@@ -7,11 +7,17 @@ echo "  Starte System- und App-Aktualisierung   "
 echo "=========================================="
 echo ""
 
-# DNF5 bevorzugen, falls vorhanden, sonst DNF
+# Native Paketmanager erkennen & aktualisieren
 if command -v dnf5 &>/dev/null; then
     sudo dnf5 upgrade --refresh -y
 elif command -v dnf &>/dev/null; then
     sudo dnf upgrade --refresh -y
+elif command -v apt &>/dev/null; then
+    sudo apt update && sudo apt upgrade -y
+elif command -v pacman &>/dev/null; then
+    sudo pacman -Syu --noconfirm
+elif command -v zypper &>/dev/null; then
+    sudo zypper refresh && sudo zypper update -y
 fi
 
 # Flatpak aktualisieren falls installiert
@@ -19,6 +25,13 @@ if command -v flatpak &>/dev/null; then
     echo ""
     echo "--- Aktualisiere Flatpak Apps ---"
     flatpak update -y
+fi
+
+# Snap aktualisieren falls installiert
+if command -v snap &>/dev/null; then
+    echo ""
+    echo "--- Aktualisiere Snap Pakete ---"
+    sudo snap refresh
 fi
 
 echo ""

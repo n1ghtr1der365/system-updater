@@ -24,6 +24,11 @@ install() {
     cp -u "${SCRIPT_DIR}/bin/update-system" "${BIN_DIR}/update-system"
     chmod +x "${BIN_DIR}/check-updates.sh" "${BIN_DIR}/update-system"
 
+    # Falls fish vorhanden ist, ~/.local/bin zum PATH hinzufügen
+    if command -v fish >/dev/null 2>&1; then
+        fish -c "fish_add_path -U '${BIN_DIR}'" 2>/dev/null || true
+    fi
+
     echo "==> Installiere Dokumentation nach ${DOCS_DIR}..."
     cp -u "${SCRIPT_DIR}/docs/"*.md "${DOCS_DIR}/"
 
