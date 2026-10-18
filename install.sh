@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# Installation / Setup Skript für den Fedora System-Updater
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+BIN_DIR="${HOME}/.local/bin"
+SYSTEMD_USER_DIR="${HOME}/.config/systemd/user"
+DOCS_DIR="${HOME}/Dokumente"
+
+usage() {
+    echo "Verwendung: $0 [install|uninstall|status]"
+    echo "  install    - Installiert Skripte & Systemd-Timer und aktiviert ihn"
+    echo "  uninstall  - Deaktiviert Timer und entfernt Symlinks/Dateien"
+    echo "  status     - Zeigt aktuellen Timer- und Service-Status an"
+    exit 1
+}
+
+install() {
+    echo "==> Erstelle Zielverzeichnisse falls nötig..."
+    mkdir -p "${BIN_DIR}" "${SYSTEMD_USER_DIR}" "${DOCS_DIR}"
+
+    echo "==> Installiere Skripte nach ${BIN_DIR}..."
+    cp -u "${SCRIPT_DIR}/bin/check-updates.sh" "${BIN_DIR}/check-updates.sh"
+    cp -u "${SCRIPT_DIR}/bin/update-system" "${BIN_DIR}/update-system"
+    chmod +x "${BIN_DIR}/check-updates.sh" "${BIN_DIR}/update-system"
+
+    echo "==> Installiere Dokumentation nach ${DOCS_DIR}..."
+    cp -u "${SCRIPT_DIR}/docs/"*.md "${DOCS_DIR}/"
+
+    echo "==> Installiere Systemd User Units..."
+    cp -u "${SCRIPT_DIR}/systemd/check-updates.service" "${SYSTEMD_USER_DIR}/check-updates.service"
+    cp -u "${SCRIPT_DIR}/systemd/check-updates.timer" "${SYSTEMD_USER_DIR}/check-updates.timer"
+
+    echo "==> Lade Systemd neu und aktiviere Timer..."
+    systemctl --user daemon-reload
+    systemctl --user enable --now check-updates.timer
+
+    echo ""
+    echo "==> Erfolgreich installiert und aktiviert!"
+    echo "    Timer-Status:"
+    systemctl --user list-timers check-updates.timer
+}
+
+uninstall() {
+    echo "==> Deaktiviere Systemd-Timer..."
+    systemctl --user disable --now check-updates.timer 2>/dev/null || true
+    systemctl --user stop check-updates.service 2>/dev/null || true
+
+    echo "==> Entferne Systemd-Dateien..."
+    rm -f "${SYSTEMD_USER_DIR}/check-updates.service" "${SYSTEMD_USER_DIR}/check-updates.timer"
+    systemctl --user daemon-reload
+
+    echo "==> Entferne Skripte aus ~/.local/bin..."
+    rm -f "${BIN_DIR}/check-updates.sh" "${BIN_DIR}/update-system"
+
+    echo "==> Deinstallation abgeschlossen."
+}
+
+status() {
+    echo "=== Timer-Status ==="
+    systemctl --user list-timers check-updates.timer || true
+    echo ""
+    echo "=== Letzter Service-Lauf ==="
+    systemctl --user status check-updates.service --no-pager || true
+}
+
+ACTION="${1:-install}"
+
+case "$ACTION" in
+    install)
+        install
+        ;;
+    uninstall)
+        uninstall
+        ;;
+    status)
+        status
+        ;;
+    *)
+        usage
+        ;;
+esac

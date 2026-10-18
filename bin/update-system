@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Manuelles 1-Klick-Update für Terminal (DNF5/DNF + Flatpak)
+set -euo pipefail
+
+echo "=========================================="
+echo "  Starte System- und App-Aktualisierung   "
+echo "=========================================="
+echo ""
+
+# DNF5 bevorzugen, falls vorhanden, sonst DNF
+if command -v dnf5 &>/dev/null; then
+    sudo dnf5 upgrade --refresh -y
+elif command -v dnf &>/dev/null; then
+    sudo dnf upgrade --refresh -y
+fi
+
+# Flatpak aktualisieren falls installiert
+if command -v flatpak &>/dev/null; then
+    echo ""
+    echo "--- Aktualisiere Flatpak Apps ---"
+    flatpak update -y
+fi
+
+echo ""
+echo "=========================================="
+echo "  Fertig! System ist auf dem neuesten Stand."
+echo "=========================================="

@@ -1,0 +1,7 @@
+# Logs
+*.log
+
+# Temp / Editor files
+*~
+*.swp
+.DS_Store

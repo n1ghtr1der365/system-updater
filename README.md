@@ -1,0 +1,93 @@
+# Fedora System Updater & Upgrade Manager
+
+Ein schlankes, intelligentes und dual-boot-sicheres Update-System für Fedora Linux (Workstation) mit nativer Flatpak-Unterstützung und Sprachunabhängigkeit (Deutsch/Englisch).
+
+---
+
+## Projektübersicht
+
+Dieses Projekt automatisiert die regelmäßige Aktualisierung von Fedora Linux (RPM / DNF5) und Flatpak-Applikationen, ohne störende Hintergrundblockaden zu verursachen oder Dual-Boot-Systeme (insbesondere mit BitLocker auf Windows) bei Hauptversionsupgrades zu gefährden.
+
+### Projektstruktur
+
+```text
+system-updater/
+├── README.md                              # Projektdokumentation & Architektur
+├── install.sh                             # Installations-, Deinstallations- & Status-Skript
+├── bin/
+│   ├── check-updates.sh                  # Hauptskript: Prüfung, Benachrichtigung & GUI-Trigger
+│   └── update-system                     # 1-Klick-Terminal-Befehl für manuelle Updates
+├── systemd/
+│   ├── check-updates.service             # Systemd User Service (oneshot)
+│   └── check-updates.timer               # Systemd User Timer (täglich 18:00 Uhr mit Nachholfunktion)
+└── docs/
+    ├── Fedora_Versions_Upgrade_Anleitung.md  # Dual-Boot spezifische Anleitung für Hauptversions-Upgrades
+    └── ANPASSUNG_ANDERES_LINUX_SYSTEM.md     # Leitfaden für andere Distros (Ubuntu, Arch, etc.) & Single-Boot
+```
+
+---
+
+## Komponenten und Funktionsweise
+
+### 1. `check-updates.sh` (Automatische Hintergrundprüfung)
+Wird täglich durch den Systemd-User-Timer aufgerufen und führt folgende Schritte aus:
+1. **Netzwerk-Check:** Wartet nach dem Aufwachen aus dem Standby/Deep-Sleep bis zu 20 Sekunden auf eine aktive WLAN-Verbindung. Ist kein Internet da, bricht das Skript still ab (`exit 0`), ohne Fehlermeldungen zu werfen.
+2. **DNF5 / RPM-Prüfung:** Prüft via `dnf5 check-upgrade --refresh` auf native Pakete. Nutzt den Standard-Exit-Code 100 von DNF, um verfügbare Updates zu erkennen, und zählt diese sprachneutral mit `LC_ALL=C`.
+3. **Flatpak-Prüfung:** Prüft installierte Desktop-Apps sprachneutral über `flatpak remote-ls --updates --columns=ref`.
+4. **Terminal-Erkennung:** Unterstützt out-of-the-box Ptyxis, GNOME Terminal, Ghostty, Konsole, XFCE Terminal und xterm.
+5. **Interaktive Benachrichtigung:** Sendet eine Desktop-Meldung via `notify-send` mit den Buttons *„Jetzt aktualisieren“* und *„Später“*.
+   - Bei Klick auf *„Jetzt aktualisieren“* öffnet sich das Terminal mit Live-Fortschritt und Passwort-Eingabe.
+   - Informiert nach erfolgreichem Abschluss und schließt das Terminalfenster nach 5 Sekunden automatisch.
+6. **Fedora Versions-Upgrade Check (Bodhi API):**
+   - Prüft maximal einmal alle 7 Tage gegen die offizielle Fedora Bodhi API (`bodhi.fedoraproject.org`), ob eine neuere Hauptversion (z. B. Fedora 45 bei aktuellem Fedora 44) als `current` freigegeben ist.
+   - Bietet einen Aktionsbutton *„Anleitung öffnen“*, der die Dual-Boot-Schritt-für-Schritt-Anleitung anzeigt.
+
+### 2. `update-system` (Manueller CLI-Befehl)
+Ein praktischer Helper-Befehl im Terminal, um jederzeit ohne Nachdenken das gesamte System (DNF5 + Flatpak) mit einem einzigen Befehl zu aktualisieren:
+```bash
+update-system
+```
+
+### 3. Systemd User Timer & Service
+- **Timer (`check-updates.timer`):** Startet täglich um 18:00 Uhr.
+- **Randomized Delay (`RandomizedDelaySec=5min`):** Verhindert Lastspitzen auf Update-Servern.
+- **Persistent (`Persistent=true`):** War das Notebook um 18:00 Uhr zugeklappt oder ausgeschaltet, wird die Prüfung sofort nach dem nächsten Aufwachen nachgeholt.
+- Läuft als User-Service (`systemctl --user`), wodurch direkter Zugriff auf DBus, Benachrichtigungen und Wayland/X11-Sitzungen gewährleistet ist. Verwendet `%h` für maximale Benutzerunabhängigkeit.
+
+---
+
+## Besonderheiten & Dual-Boot / BitLocker Absicherung
+
+- **Resilient nach Standby:** Verhindert Fehlalarme beim Aufklappen des Laptops durch die intelligente Ping-Warteschleife.
+- **Keine Hintergrund-Blockaden:** Updates werden nie heimlich im Hintergrund ohne Root-Passwort eingespielt. Der Nutzer behält die Kontrolle, sieht im Ptyxis-Terminal genau was passiert und kann sein Passwort sicher eingeben.
+- **Bodhi-API Direktabfrage:** Statt unzuverlässiger Heuristiken fragt ein Python-Einzeiler direkt den Release-Status von Fedora ab.
+- **Dual-Boot mit Windows BitLocker:**
+  - Auf Geräten mit BitLocker startet das UEFI standardmäßig in den Windows Boot Manager (`Boot0000`).
+  - Ein normales `dnf system-upgrade reboot` würde in Windows neustarten und das Upgrade abbrechen.
+  - Die integrierte Anleitung erklärt die Lösung mit `sudo efibootmgr -n 0001`, wodurch der Laptop *einmalig* in Fedora bootet, das Upgrade ausführt und danach die Bootreihenfolge für Windows unangetastet lässt.
+
+---
+
+## Installation & Verwaltung
+
+```bash
+# Projekt installieren und Timer aktivieren:
+./install.sh install
+
+# Status prüfen (Timer & letzter Lauf):
+./install.sh status
+
+# Deinstallieren:
+./install.sh uninstall
+```
+
+---
+
+## Portierung auf andere Distributionen & Rechner
+
+Siehe ausführliche Anleitung in [`docs/ANPASSUNG_ANDERES_LINUX_SYSTEM.md`](docs/ANPASSUNG_ANDERES_LINUX_SYSTEM.md):
+- Single-Boot vs. Dual-Boot Anpassungen (`efibootmgr`)
+- Ubuntu / Debian (`apt` & `do-release-upgrade`)
+- Arch Linux (`pacman`)
+- openSUSE (`zypper`)
+- Andere Terminal-Emulatoren und Desktop-Umgebungen

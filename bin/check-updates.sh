@@ -1,0 +1,182 @@
+#!/usr/bin/env bash
+# Update-Prüfung & Interaktive Benachrichtigung (Sprachunabhängig: DE/EN)
+# Unterstützt Fedora (DNF5/DNF) und Flatpak
+
+set -euo pipefail
+
+# 1. Netzwerkverbindung prüfen (nach Deep Sleep bis zu 20s auf WLAN warten)
+ONLINE=0
+for _ in {1..10}; do
+    if ping -c 1 -W 2 1.1.1.1 &>/dev/null; then
+        ONLINE=1
+        break
+    fi
+    sleep 2
+done
+
+if [ "$ONLINE" -eq 0 ]; then
+    exit 0
+fi
+
+# 2. Paketmanager ermitteln (DNF5 oder DNF)
+DNF_BIN=""
+if command -v dnf5 &>/dev/null; then
+    DNF_BIN="dnf5"
+elif command -v dnf &>/dev/null; then
+    DNF_BIN="dnf"
+fi
+
+RPM_AVAILABLE=0
+RPM_COUNT=0
+
+if [ -n "$DNF_BIN" ]; then
+    # DNF Exit-Code 100 bedeutet: Updates vorhanden
+    if ! "$DNF_BIN" check-upgrade --refresh >/dev/null 2>&1; then
+        EXIT_CODE=$?
+        if [ "$EXIT_CODE" -eq 100 ]; then
+            RPM_AVAILABLE=1
+            # Sprachneutral mit LC_ALL=C parsen
+            RPM_COUNT=$(LC_ALL=C "$DNF_BIN" check-upgrade -q 2>/dev/null | grep -E '^[a-zA-Z0-9._+-]+\.[a-z0-9_]+' | wc -l || true)
+            if [ "${RPM_COUNT:-0}" -eq 0 ]; then
+                RPM_COUNT=1
+            fi
+        fi
+    fi
+fi
+
+# 3. Prüfen auf Flatpak Updates (sprachneutral via --columns=ref)
+FLATPAK_AVAILABLE=0
+FLATPAK_COUNT=0
+if command -v flatpak &>/dev/null; then
+    FLATPAK_REFS=$(flatpak remote-ls --updates --columns=ref 2>/dev/null | grep -E '^(app|runtime)/' || true)
+    if [ -n "$FLATPAK_REFS" ]; then
+        FLATPAK_AVAILABLE=1
+        FLATPAK_COUNT=$(echo "$FLATPAK_REFS" | wc -l)
+    fi
+fi
+
+# 4. Terminal-Launcher Helper (unterstützt Ptyxis, GNOME Terminal, Ghostty, Konsole, etc.)
+launch_terminal() {
+    local cmd="$1"
+    if command -v ptyxis &>/dev/null; then
+        ptyxis --title="System-Aktualisierung" -- bash -c "$cmd"
+    elif command -v gnome-terminal &>/dev/null; then
+        gnome-terminal --title="System-Aktualisierung" -- bash -c "$cmd"
+    elif command -v ghostty &>/dev/null; then
+        ghostty --title="System-Aktualisierung" -e bash -c "$cmd"
+    elif command -v konsole &>/dev/null; then
+        konsole --title="System-Aktualisierung" -e bash -c "$cmd"
+    elif command -v xfce4-terminal &>/dev/null; then
+        xfce4-terminal --title="System-Aktualisierung" -e "bash -c '$cmd'"
+    elif command -v xterm &>/dev/null; then
+        xterm -title "System-Aktualisierung" -e bash -c "$cmd"
+    fi
+}
+
+# 5. Wenn reguläre Updates verfügbar sind: Interaktive Benachrichtigung
+if [ "$RPM_AVAILABLE" -eq 1 ] || [ "$FLATPAK_AVAILABLE" -eq 1 ]; then
+    if [ "$RPM_AVAILABLE" -eq 1 ] && [ "$FLATPAK_AVAILABLE" -eq 1 ]; then
+        MSG="Es sind ${RPM_COUNT} System- (RPM) und ${FLATPAK_COUNT} App-Aktualisierungen (Flatpak) verfügbar."
+    elif [ "$RPM_AVAILABLE" -eq 1 ]; then
+        MSG="Es sind ${RPM_COUNT} System-Aktualisierungen verfügbar."
+    else
+        MSG="Es sind ${FLATPAK_COUNT} Aktualisierungen für deine installierten Apps (Flatpak) verfügbar."
+    fi
+
+    ACTION=$(notify-send \
+        --app-name="System-Aktualisierung" \
+        --icon="system-software-update" \
+        --urgency="normal" \
+        --wait \
+        --action="update=Jetzt aktualisieren" \
+        --action="later=Später" \
+        "Aktualisierungen verfügbar" \
+        "${MSG}" 2>/dev/null || true)
+
+    if [ "${ACTION:-}" = "update" ]; then
+        UPGRADE_CMD=""
+        if [ -n "$DNF_BIN" ]; then
+            UPGRADE_CMD="sudo ${DNF_BIN} upgrade --refresh -y"
+        fi
+        if command -v flatpak &>/dev/null; then
+            if [ -n "$UPGRADE_CMD" ]; then
+                UPGRADE_CMD="${UPGRADE_CMD} && flatpak update -y"
+            else
+                UPGRADE_CMD="flatpak update -y"
+            fi
+        fi
+
+        EXEC_SCRIPT="
+            echo '=========================================='
+            echo '  Starte System- und App-Aktualisierung   '
+            echo '=========================================='
+            echo ''
+            ${UPGRADE_CMD}
+            echo ''
+            echo '=========================================='
+            echo '  Fertig! Alle Aktualisierungen installiert.'
+            echo '=========================================='
+            notify-send --app-name='System-Aktualisierung' --icon='software-update-available' 'Aktualisierung abgeschlossen' 'Dein System ist jetzt auf dem neuesten Stand.' 2>/dev/null || true
+            echo 'Fenster schließt automatisch in 5 Sekunden...'
+            sleep 5
+        "
+        launch_terminal "$EXEC_SCRIPT"
+    fi
+fi
+
+# 6. Prüfen auf neue Fedora-Hauptversion (z. B. Fedora 45) - maximal 1x alle 7 Tage
+IS_FEDORA=0
+CURRENT_VER=""
+if [ -f /etc/os-release ]; then
+    CURRENT_ID=$(grep -oP '(?<=^ID=).*' /etc/os-release | tr -d '"' || true)
+    if [ "$CURRENT_ID" = "fedora" ]; then
+        IS_FEDORA=1
+        CURRENT_VER=$(grep -oP '(?<=^VERSION_ID=).*' /etc/os-release | tr -d '"' | grep -oE '^[0-9]+' || echo 44)
+    fi
+fi
+
+if [ "$IS_FEDORA" -eq 1 ]; then
+    UPGRADE_NOTIFIED_FILE="${HOME}/.cache/fedora-upgrade-last-notified"
+    DAYS_SINCE_NOTIFY=999
+    if [ -f "$UPGRADE_NOTIFIED_FILE" ]; then
+        DAYS_SINCE_NOTIFY=$(( ($(date +%s) - $(stat -c %Y "$UPGRADE_NOTIFIED_FILE")) / 86400 ))
+    fi
+
+    if [ "$DAYS_SINCE_NOTIFY" -ge 7 ]; then
+        NEW_RELEASE=$(python3 -c "
+import urllib.request, json
+try:
+    req = urllib.request.urlopen('https://bodhi.fedoraproject.org/releases/?state=current', timeout=3)
+    data = json.loads(req.read().decode())
+    releases = [int(r['version']) for r in data.get('releases', []) if r.get('id_prefix') == 'FEDORA' and r.get('version', '').isdigit()]
+    max_ver = max(releases) if releases else 0
+    if max_ver > int('${CURRENT_VER}'):
+        print(max_ver)
+except Exception:
+    pass
+" 2>/dev/null || true)
+
+        if [ -n "$NEW_RELEASE" ]; then
+            touch "$UPGRADE_NOTIFIED_FILE"
+            ACTION_VER=$(notify-send \
+                --app-name="System-Aktualisierung" \
+                --icon="software-update-available" \
+                --urgency="normal" \
+                --wait \
+                --action="guide=Anleitung öffnen" \
+                --action="later=Später" \
+                "Neues Fedora ${NEW_RELEASE} verfügbar!" \
+                "Eine neue Version (Fedora ${NEW_RELEASE}) ist da. Klicke hier für die Schritt-für-Schritt-Anleitung für deinen Dual-Boot." 2>/dev/null || true)
+
+            if [ "${ACTION_VER:-}" = "guide" ]; then
+                DOC_FILE="${HOME}/Dokumente/Fedora_Versions_Upgrade_Anleitung.md"
+                if [ ! -f "$DOC_FILE" ]; then
+                    DOC_FILE="${HOME}/Dokumente/Projekte/system-updater/docs/Fedora_Versions_Upgrade_Anleitung.md"
+                fi
+                if [ -f "$DOC_FILE" ]; then
+                    xdg-open "$DOC_FILE" 2>/dev/null || gnome-text-editor "$DOC_FILE" 2>/dev/null || true &
+                fi
+            fi
+        fi
+    fi
+fi

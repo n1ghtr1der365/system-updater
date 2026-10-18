@@ -1,0 +1,9 @@
+[Unit]
+Description=Prüfung auf verfügbare Software-Aktualisierungen (Fedora & Flatpak)
+After=graphical-session.target network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/check-updates.sh
+StandardOutput=journal
+StandardError=journal

@@ -1,0 +1,13 @@
+[Unit]
+Description=Regelmäßige Prüfung auf Software-Aktualisierungen (Täglich um 18:00 Uhr)
+
+[Timer]
+# Prüft täglich um 18:00 Uhr (oder beim nächsten Aufwachen danach)
+OnCalendar=*-*-* 18:00:00
+# Zufällige Verzögerung bis zu 5 Minuten, um Lastspitzen zu vermeiden
+RandomizedDelaySec=5min
+# Nachholen, falls der Laptop um 18:00 Uhr aus oder im Deep Sleep war
+Persistent=true
+
+[Install]
+WantedBy=timers.target
