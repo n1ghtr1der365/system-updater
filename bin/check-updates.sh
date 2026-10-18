@@ -71,14 +71,17 @@ elif [ "$PKG_TYPE" = "RPM" ] && command -v zypper &>/dev/null; then
     fi
 fi
 
-# 3. Prüfen auf Flatpak Updates (sprachneutral via --columns=ref)
+# 3. Prüfen auf Flatpak Updates (sprachneutral via LC_ALL=C)
 FLATPAK_AVAILABLE=0
 FLATPAK_COUNT=0
 if command -v flatpak &>/dev/null; then
-    FLATPAK_REFS=$(flatpak remote-ls --updates --columns=ref 2>/dev/null | grep -E '^(app|runtime)/' || true)
-    if [ -n "$FLATPAK_REFS" ]; then
+    FLATPAK_OUTPUT=$(echo "n" | LC_ALL=C flatpak update 2>&1 || true)
+    if ! echo "$FLATPAK_OUTPUT" | grep -iqE "nothing to (update|do)"; then
         FLATPAK_AVAILABLE=1
-        FLATPAK_COUNT=$(echo "$FLATPAK_REFS" | wc -l)
+        FLATPAK_COUNT=$(echo "$FLATPAK_OUTPUT" | grep -E '^[[:space:]]*[0-9]+\.' | wc -l || true)
+        if [ "${FLATPAK_COUNT:-0}" -eq 0 ]; then
+            FLATPAK_COUNT=1
+        fi
     fi
 fi
 
