@@ -93,3 +93,19 @@ Siehe ausführliche Anleitung in [`docs/ANPASSUNG_ANDERES_LINUX_SYSTEM.md`](docs
 - Arch Linux (`pacman`)
 - openSUSE (`zypper`)
 - Andere Terminal-Emulatoren und Desktop-Umgebungen
+
+---
+
+## Ergänzung: Firmware- & BIOS-Updates (ThinkPad & Dual-Boot)
+
+Das Skript kümmert sich vollautomatisch um Betriebssystem-Pakete (DNF5/RPM) sowie Desktop-Apps (Flatpak & Snap). Für hardwarenahe Firmware (UEFI/BIOS, SSDs, Kamera, Controller) gilt:
+
+- **Im Dual-Boot Setup (Windows + Linux):**  
+  Wenn du ab und zu in Windows bootest, übernimmt **Windows Update** bzw. **Lenovo Vantage** die BIOS- und Firmware-Aktualisierungen bereits vollautomatisch. Da die Firmware direkt in die Hardware-Chips geschrieben wird, ist sie betriebssystemübergreifend aktiv (Linux profitiert sofort davon).
+- **Prüfung unter Linux (optional, alle paar Monate):**  
+  Solltest du längere Zeit rein auf Linux unterwegs sein, kannst du verfügbare Firmware-Updates manuell prüfen:
+  ```bash
+  fwupdmgr refresh && fwupdmgr get-updates
+  ```
+  *(Falls ein Update vorliegt: `fwupdmgr update` – immer mit angeschlossenem Netzteil ausführen!)*
+
