@@ -127,46 +127,28 @@ if [ "$SYS_AVAILABLE" -eq 1 ] || [ "$FLATPAK_AVAILABLE" -eq 1 ]; then
         "${MSG}" 2>/dev/null || true)
 
     if [ "${ACTION:-}" = "update" ]; then
-        UPGRADE_CMD=""
-        if [ -n "$DNF_BIN" ]; then
-            UPGRADE_CMD="sudo ${DNF_BIN} upgrade --refresh -y"
-        elif command -v apt &>/dev/null; then
-            UPGRADE_CMD="sudo apt update && sudo apt upgrade -y"
-        elif command -v pacman &>/dev/null; then
-            UPGRADE_CMD="sudo pacman -Syu"
-        elif command -v zypper &>/dev/null; then
-            UPGRADE_CMD="sudo zypper refresh && sudo zypper update -y"
-        fi
-
-        if command -v flatpak &>/dev/null; then
-            if [ -n "$UPGRADE_CMD" ]; then
-                UPGRADE_CMD="${UPGRADE_CMD} && flatpak update -y"
-            else
-                UPGRADE_CMD="flatpak update -y"
-            fi
-        fi
-
-        if command -v snap &>/dev/null; then
-            if [ -n "$UPGRADE_CMD" ]; then
-                UPGRADE_CMD="${UPGRADE_CMD} && sudo snap refresh"
-            else
-                UPGRADE_CMD="sudo snap refresh"
-            fi
-        fi
-
+        # Führe update-system in einem geschützten Terminal aus
         EXEC_SCRIPT="
-            echo '=========================================='
-            echo '  Starte System- und App-Aktualisierung   '
-            echo '=========================================='
-            echo ''
-            ${UPGRADE_CMD}
-            echo ''
-            echo '=========================================='
-            echo '  Fertig! Alle Aktualisierungen installiert.'
-            echo '=========================================='
-            notify-send --app-name='System-Aktualisierung' --icon='software-update-available' 'Aktualisierung abgeschlossen' 'Dein System ist jetzt auf dem neuesten Stand.' 2>/dev/null || true
-            echo 'Fenster schließt automatisch in 5 Sekunden...'
-            sleep 5
+            UPDATE_BIN=\"\${HOME}/.local/bin/update-system\"
+            if [ ! -x \"\$UPDATE_BIN\" ]; then
+                UPDATE_BIN=\"update-system\"
+            fi
+
+            if \"\$UPDATE_BIN\"; then
+                notify-send --app-name='System-Aktualisierung' --icon='software-update-available' 'Aktualisierung abgeschlossen' 'Dein System ist jetzt auf dem neuesten Stand.' 2>/dev/null || true
+                echo ''
+                echo 'Fenster schließt automatisch in 5 Sekunden...'
+                sleep 5
+            else
+                EXIT_CODE=\$?
+                notify-send --app-name='System-Aktualisierung' --icon='dialog-error' --urgency=critical 'Aktualisierung nicht abgeschlossen' 'Das Update wurde abgebrochen oder es trat ein Fehler auf.' 2>/dev/null || true
+                echo ''
+                echo -e '\e[1;31m==========================================\e[0m'
+                echo -e '\e[1;31m  Achtung: Update fehlgeschlagen oder abgebrochen! (Code: '\$EXIT_CODE')\e[0m'
+                echo -e '\e[1;31m==========================================\e[0m'
+                echo ''
+                read -r -p 'Drücke Enter, um dieses Fenster zu schließen...' _
+            fi
         "
         launch_terminal "$EXEC_SCRIPT"
     fi

@@ -19,6 +19,27 @@ else
     CLR_GRAY=""
 fi
 
+# --- Signal- & Fehlerbehandlung (Failsafes) ---
+on_interrupt() {
+    echo ""
+    echo -e "${CLR_RED}╭── [ Abgebrochen ]${CLR_RESET}"
+    echo -e "${CLR_RED}│  ⚠️  Aktualisierung wurde durch Benutzer oder Signal unterbrochen!${CLR_RESET}"
+    echo -e "${CLR_RED}╰── Nicht abgeschlossene Schritte können jederzeit mit 'update-system' fortgesetzt werden.${CLR_RESET}"
+    exit 130
+}
+trap on_interrupt SIGINT SIGHUP SIGTERM
+
+on_error() {
+    local exit_code=$?
+    if [ "$exit_code" -ne 0 ] && [ "$exit_code" -ne 130 ]; then
+        echo ""
+        echo -e "${CLR_RED}==========================================${CLR_RESET}"
+        echo -e "${CLR_RED}  Aktualisierung mit Fehlern beendet! (Code: ${exit_code})${CLR_RESET}"
+        echo -e "${CLR_RED}==========================================${CLR_RESET}"
+    fi
+}
+trap on_error EXIT
+
 # Header
 echo -e "${CLR_CYAN}==========================================${CLR_RESET}"
 echo -e "${CLR_BOLD}  Starte System- und App-Aktualisierung   ${CLR_RESET}"
