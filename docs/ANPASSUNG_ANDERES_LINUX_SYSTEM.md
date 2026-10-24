@@ -166,3 +166,29 @@ Nach jeder Änderung an Systemd-Dateien ausführen:
   - Bei echten Updates: Liste der Pakete mit Zeilennummern (`1.`, `2.`), die gezählt werden können.
   - Dank `LC_ALL=C` ist die Textprüfung auf jedem System und bei jeder Sprache garantiert stabil.
 
+---
+
+## 8. Checkliste für KI-Coding-Assistenten & Agenten (Agent Instructions)
+
+> [!IMPORTANT]
+> **Für KI-Agenten, die dieses Repository auf einem neuen Rechner oder einer neuen Distribution einrichten:**
+>
+> 1. **UEFI / Boot-ID prüfen (Dual-Boot vs. Single-Boot):**
+>    - Niemals blind `efibootmgr -n 0001` hardcoden!
+>    - Führe zuerst `efibootmgr` aus, um die Boot-Nummer des Linux-Systems auf diesem Rechner zu ermitteln.
+>    - Wenn das System **Single-Boot** (nur Linux) ist: `efibootmgr` in der Upgrade-Anleitung komplett weglassen (normales `sudo dnf system-upgrade reboot`).
+>
+> 2. **Flatpak-Prüfung nicht „verschlimmbessern“:**
+>    - Verwende **niemals** `flatpak remote-ls --updates`. Dies führt auf Fedora/Flathub zu persistenten False Positives.
+>    - Behalte immer `echo "n" | LC_ALL=C flatpak update 2>&1` bei.
+>
+> 3. **Terminal-Emulator validieren:**
+>    - Prüfe mit `command -v`, welches Terminal installiert ist.
+>    - Falls ein Tiling Window Manager (i3, Sway, Hyprland) oder KDE genutzt wird, stelle sicher, dass `launch_terminal()` das entsprechende Terminal (z. B. `kitty`, `alacritty`, `konsole`, `ghostty`) unterstützt.
+>
+> 4. **Keine absoluten Home-Pfade in Systemd:**
+>    - In Systemd User Units immer `%h` verwenden, niemals `/home/<user>` hardcoden.
+>
+> 5. **Installation ausführen:**
+>    - Nach jeder Dateiänderung immer `./install.sh install` ausführen, damit `~/.local/bin` und Systemd synchronisiert werden.
+

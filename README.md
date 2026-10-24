@@ -33,11 +33,11 @@ system-updater/
 Wird täglich durch den Systemd-User-Timer aufgerufen und führt folgende Schritte aus:
 1. **Netzwerk-Check:** Wartet nach dem Aufwachen aus dem Standby/Deep-Sleep bis zu 20 Sekunden auf eine aktive WLAN-Verbindung. Ist kein Internet da, bricht das Skript still ab (`exit 0`), ohne Fehlermeldungen zu werfen.
 2. **DNF5 / RPM-Prüfung:** Prüft via `dnf5 check-upgrade --refresh` auf native Pakete. Nutzt den Standard-Exit-Code 100 von DNF, um verfügbare Updates zu erkennen, und zählt diese sprachneutral mit `LC_ALL=C`.
-3. **Flatpak-Prüfung:** Prüft installierte Desktop-Apps sprachneutral über `flatpak remote-ls --updates --columns=ref`.
+3. **Flatpak-Prüfung:** Prüft installierte Desktop-Apps sprachneutral über `echo "n" | LC_ALL=C flatpak update` und filtert temporäre Locks oder Verbindungsfehler zuverlässig heraus.
 4. **Terminal-Erkennung:** Unterstützt out-of-the-box Ptyxis, GNOME Terminal, Ghostty, Konsole, XFCE Terminal und xterm.
-5. **Interaktive Benachrichtigung:** Sendet eine Desktop-Meldung via `notify-send` mit den Buttons *„Jetzt aktualisieren“* und *„Später“*.
-   - Bei Klick auf *„Jetzt aktualisieren“* öffnet sich das Terminal mit Live-Fortschritt und Passwort-Eingabe.
-   - Informiert nach erfolgreichem Abschluss und schließt das Terminalfenster nach 5 Sekunden automatisch.
+5. **Interaktive Benachrichtigung & Failsafes:** Sendet eine Desktop-Meldung via `notify-send` mit den Buttons *„Jetzt aktualisieren“* und *„Später“*.
+   - Bei Klick auf *„Jetzt aktualisieren“* wird `update-system` in einem geschützten Terminal mit Live-Fortschritt und Passwort-Eingabe geöffnet.
+   - **Failsafe:** Bei Erfolg schließt sich das Fenster nach 5 Sekunden automatisch. Tritt jedoch ein Fehler auf oder bricht das Update ab, bleibt das Terminalfenster dauerhaft geöffnet (`read Enter`) und meldet den Fehlercode rot hervorhebend, damit nichts verloren geht.
 6. **Fedora Versions-Upgrade Check (Bodhi API):**
    - Prüft maximal einmal alle 7 Tage gegen die offizielle Fedora Bodhi API (`bodhi.fedoraproject.org`), ob eine neuere Hauptversion (z. B. Fedora 45 bei aktuellem Fedora 44) als `current` freigegeben ist.
    - Bietet einen Aktionsbutton *„Anleitung öffnen“*, der die Dual-Boot-Schritt-für-Schritt-Anleitung anzeigt.
@@ -93,6 +93,7 @@ Siehe ausführliche Anleitung in [`docs/ANPASSUNG_ANDERES_LINUX_SYSTEM.md`](docs
 - Arch Linux (`pacman`)
 - openSUSE (`zypper`)
 - Andere Terminal-Emulatoren und Desktop-Umgebungen
+- **Checkliste für KI-Agenten & Assistenten:** Wichtige Fallstricke (Boot-IDs, Flatpak-Filter) für automatisierte Setups auf Fremdrechnern
 
 ---
 
