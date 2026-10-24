@@ -47,7 +47,7 @@ if [ -n "$DNF_BIN" ]; then
 
     if [ "$EXIT_CODE" -eq 100 ]; then
         SYS_AVAILABLE=1
-        SYS_COUNT=$(echo "$DNF_OUTPUT" | grep -E '^[a-zA-Z0-9._+-]+\.[a-z0-9_]+' | wc -l || true)
+        SYS_COUNT=$(echo "$DNF_OUTPUT" | sed '/^Obsoleting/,$d' | grep -E '^[a-zA-Z0-9._+-]+\.[a-z0-9_]+' | wc -l || true)
         if [ "${SYS_COUNT:-0}" -eq 0 ]; then
             SYS_COUNT=1
         fi
@@ -64,13 +64,13 @@ elif [ "$PKG_TYPE" = "DEB" ]; then
         SYS_COUNT="${APT_UPGRADABLE}"
     fi
 elif [ "$PKG_TYPE" = "Arch" ] && command -v checkupdates &>/dev/null; then
-    ARCH_COUNT=$(checkupdates 2>/dev/null | wc -l || echo 0)
+    ARCH_COUNT=$(checkupdates 2>/dev/null | wc -l || true)
     if [ "${ARCH_COUNT:-0}" -gt 0 ]; then
         SYS_AVAILABLE=1
         SYS_COUNT="${ARCH_COUNT}"
     fi
 elif [ "$PKG_TYPE" = "RPM" ] && command -v zypper &>/dev/null; then
-    ZYPPER_COUNT=$(zypper -q list-updates 2>/dev/null | grep -E 'v \|' | wc -l || echo 0)
+    ZYPPER_COUNT=$(zypper -q list-updates 2>/dev/null | grep -E 'v \|' | wc -l || true)
     if [ "${ZYPPER_COUNT:-0}" -gt 0 ]; then
         SYS_AVAILABLE=1
         SYS_COUNT="${ZYPPER_COUNT}"
@@ -123,10 +123,11 @@ if [ "$SYS_AVAILABLE" -eq 1 ] || [ "$FLATPAK_AVAILABLE" -eq 1 ]; then
         MSG="Es sind ${FLATPAK_COUNT} Aktualisierungen für deine installierten Apps (Flatpak) verfügbar."
     fi
 
-    ACTION=$(notify-send \
+    ACTION=$(timeout 300 notify-send \
         --app-name="System-Aktualisierung" \
         --icon="system-software-update" \
         --urgency="normal" \
+        --expire-time=300000 \
         --wait \
         --action="update=Jetzt aktualisieren" \
         --action="later=Später" \
@@ -142,7 +143,20 @@ if [ "$SYS_AVAILABLE" -eq 1 ] || [ "$FLATPAK_AVAILABLE" -eq 1 ]; then
             fi
 
             if \"\$UPDATE_BIN\"; then
-                notify-send --app-name='System-Aktualisierung' --icon='software-update-available' 'Aktualisierung abgeschlossen' 'Dein System ist jetzt auf dem neuesten Stand.' 2>/dev/null || true
+                REBOOT_HINT=0
+                if command -v dnf5 &>/dev/null; then
+                    DNF_NR_OUT=\$(LC_ALL=C dnf5 needs-restarting -r 2>/dev/null) || REBOOT_HINT=1
+                elif command -v dnf &>/dev/null; then
+                    DNF_NR_OUT=\$(LC_ALL=C dnf needs-restarting -r 2>/dev/null) || { [ -n \"\${DNF_NR_OUT:-}\" ] && REBOOT_HINT=1; }
+                elif [ -f /var/run/reboot-required ]; then
+                    REBOOT_HINT=1
+                fi
+
+                if [ \"\$REBOOT_HINT\" -eq 1 ]; then
+                    notify-send --app-name='System-Aktualisierung' --icon='system-reboot' 'Aktualisierung abgeschlossen (Neustart empfohlen)' 'Dein System ist auf dem neuesten Stand. Bitte starte den Rechner bei Gelegenheit neu.' 2>/dev/null || true
+                else
+                    notify-send --app-name='System-Aktualisierung' --icon='software-update-available' 'Aktualisierung abgeschlossen' 'Dein System ist jetzt auf dem neuesten Stand.' 2>/dev/null || true
+                fi
                 echo ''
                 echo 'Fenster schließt automatisch in 5 Sekunden...'
                 sleep 5
@@ -194,11 +208,13 @@ except Exception:
 " 2>/dev/null || true)
 
         if [ -n "$NEW_RELEASE" ]; then
+            mkdir -p "${HOME}/.cache"
             touch "$UPGRADE_NOTIFIED_FILE"
-            ACTION_VER=$(notify-send \
+            ACTION_VER=$(timeout 300 notify-send \
                 --app-name="System-Aktualisierung" \
                 --icon="software-update-available" \
                 --urgency="normal" \
+                --expire-time=300000 \
                 --wait \
                 --action="guide=Anleitung öffnen" \
                 --action="later=Später" \
@@ -206,12 +222,20 @@ except Exception:
                 "Eine neue Version (Fedora ${NEW_RELEASE}) ist da. Klicke hier für die Schritt-für-Schritt-Anleitung für deinen Dual-Boot." 2>/dev/null || true)
 
             if [ "${ACTION_VER:-}" = "guide" ]; then
-                DOC_FILE="${HOME}/Dokumente/Fedora_Versions_Upgrade_Anleitung.md"
+                DOCS_DIR="$(xdg-user-dir DOCUMENTS 2>/dev/null || true)"
+                if [ -z "$DOCS_DIR" ] || [ "$DOCS_DIR" = "$HOME" ]; then
+                    if [ -d "${HOME}/Dokumente" ]; then
+                        DOCS_DIR="${HOME}/Dokumente"
+                    else
+                        DOCS_DIR="${HOME}/Documents"
+                    fi
+                fi
+                DOC_FILE="${DOCS_DIR}/Fedora_Versions_Upgrade_Anleitung.md"
                 if [ ! -f "$DOC_FILE" ]; then
-                    DOC_FILE="${HOME}/Dokumente/Projekte/system-updater/docs/Fedora_Versions_Upgrade_Anleitung.md"
+                    DOC_FILE="${DOCS_DIR}/Projekte/system-updater/docs/Fedora_Versions_Upgrade_Anleitung.md"
                 fi
                 if [ -f "$DOC_FILE" ]; then
-                    xdg-open "$DOC_FILE" 2>/dev/null || gnome-text-editor "$DOC_FILE" 2>/dev/null || true &
+                    xdg-open "$DOC_FILE" >/dev/null 2>&1 || gnome-text-editor "$DOC_FILE" >/dev/null 2>&1 || true
                 fi
             fi
         fi

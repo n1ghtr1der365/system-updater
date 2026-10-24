@@ -41,6 +41,12 @@ sudo dnf system-upgrade download --releasever=45
 ---
 
 ### 3. Das Upgrade starten (Der entscheidende Dual-Boot-Schritt)
+Prüfe zur Sicherheit kurz deine aktuelle UEFI-Boot-Nummer (falls ein BIOS- oder Windows-Update die Reihenfolge neu nummeriert hat):
+```bash
+sudo efibootmgr
+```
+*(Steht neben `Fedora` wie gewohnt `Boot0001`, nutze `0001` – andernfalls passe die vierstellige Nummer entsprechend an).*
+
 Sobald der Download vollständig abgeschlossen ist, führe folgenden kombinierten Befehl aus:
 
 ```bash

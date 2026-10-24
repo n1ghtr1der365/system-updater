@@ -35,15 +35,15 @@ Wird täglich durch den Systemd-User-Timer aufgerufen und führt folgende Schrit
 2. **DNF5 / RPM-Prüfung:** Prüft via `dnf5 check-upgrade --refresh` auf native Pakete. Nutzt den Standard-Exit-Code 100 von DNF, um verfügbare Updates zu erkennen, und zählt diese sprachneutral mit `LC_ALL=C`.
 3. **Flatpak-Prüfung:** Prüft installierte Desktop-Apps sprachneutral über `echo "n" | LC_ALL=C flatpak update` und filtert temporäre Locks oder Verbindungsfehler zuverlässig heraus.
 4. **Terminal-Erkennung:** Unterstützt out-of-the-box Ptyxis, GNOME Terminal, Ghostty, Konsole, XFCE Terminal und xterm.
-5. **Interaktive Benachrichtigung & Failsafes:** Sendet eine Desktop-Meldung via `notify-send` mit den Buttons *„Jetzt aktualisieren“* und *„Später“*.
+5. **Interaktive Benachrichtigung & Failsafes:** Sendet eine Desktop-Meldung via `notify-send` (abgesichert mit 5-Minuten-Timeout gegen Hänger im GNOME-Tray) mit den Buttons *„Jetzt aktualisieren“* und *„Später“*.
    - Bei Klick auf *„Jetzt aktualisieren“* wird `update-system` in einem geschützten Terminal mit Live-Fortschritt und Passwort-Eingabe geöffnet.
-   - **Failsafe:** Bei Erfolg schließt sich das Fenster nach 5 Sekunden automatisch. Tritt jedoch ein Fehler auf oder bricht das Update ab, bleibt das Terminalfenster dauerhaft geöffnet (`read Enter`) und meldet den Fehlercode rot hervorhebend, damit nichts verloren geht.
+   - **Failsafe:** Bei Erfolg schließt sich das Fenster nach 5 Sekunden automatisch (inkl. Hinweis, falls ein Neustart wegen Kernel-/System-Updates empfohlen wird). Tritt jedoch ein Fehler auf oder bricht das Update ab, bleibt das Terminalfenster dauerhaft geöffnet (`read Enter`) und meldet den Fehlercode rot hervorhebend, damit nichts verloren geht.
 6. **Fedora Versions-Upgrade Check (Bodhi API):**
    - Prüft maximal einmal alle 7 Tage gegen die offizielle Fedora Bodhi API (`bodhi.fedoraproject.org`), ob eine neuere Hauptversion (z. B. Fedora 45 bei aktuellem Fedora 44) als `current` freigegeben ist.
-   - Bietet einen Aktionsbutton *„Anleitung öffnen“*, der die Dual-Boot-Schritt-für-Schritt-Anleitung anzeigt.
+   - Bietet einen Aktionsbutton *„Anleitung öffnen“*, der die Dual-Boot-Schritt-für-Schritt-Anleitung (sprachunabhängig via `xdg-user-dir DOCUMENTS`) anzeigt.
 
 ### 2. `update-system` (Manueller CLI-Befehl)
-Ein praktischer Helper-Befehl im Terminal, um jederzeit ohne Nachdenken das gesamte System (DNF5 + Flatpak) mit einem einzigen Befehl zu aktualisieren:
+Ein praktischer Helper-Befehl im Terminal, um jederzeit ohne Nachdenken das gesamte System (DNF5 + Flatpak + Snap) mit einem einzigen Befehl zu aktualisieren. Schlägt ein einzelner Paketmanager fehl, laufen die übrigen (z. B. Flatpak) trotzdem durch und der Fehler wird am Ende zusammengefasst. Zudem prüft das Skript via `needs-restarting -r`, ob nach Kernel- oder Core-Updates ein Neustart erforderlich ist:
 ```bash
 update-system
 ```

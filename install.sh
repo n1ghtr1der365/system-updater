@@ -5,7 +5,14 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BIN_DIR="${HOME}/.local/bin"
 SYSTEMD_USER_DIR="${HOME}/.config/systemd/user"
-DOCS_DIR="${HOME}/Dokumente"
+DOCS_DIR="$(xdg-user-dir DOCUMENTS 2>/dev/null || true)"
+if [ -z "$DOCS_DIR" ] || [ "$DOCS_DIR" = "$HOME" ]; then
+    if [ -d "${HOME}/Dokumente" ]; then
+        DOCS_DIR="${HOME}/Dokumente"
+    else
+        DOCS_DIR="${HOME}/Documents"
+    fi
+fi
 
 usage() {
     echo "Verwendung: $0 [install|uninstall|status]"
@@ -20,9 +27,8 @@ install() {
     mkdir -p "${BIN_DIR}" "${SYSTEMD_USER_DIR}" "${DOCS_DIR}"
 
     echo "==> Installiere Skripte nach ${BIN_DIR}..."
-    cp -u "${SCRIPT_DIR}/bin/check-updates.sh" "${BIN_DIR}/check-updates.sh"
-    cp -u "${SCRIPT_DIR}/bin/update-system" "${BIN_DIR}/update-system"
-    chmod +x "${BIN_DIR}/check-updates.sh" "${BIN_DIR}/update-system"
+    install -m 755 "${SCRIPT_DIR}/bin/check-updates.sh" "${BIN_DIR}/check-updates.sh"
+    install -m 755 "${SCRIPT_DIR}/bin/update-system" "${BIN_DIR}/update-system"
 
     # Falls fish vorhanden ist, ~/.local/bin zum PATH hinzufügen
     if command -v fish >/dev/null 2>&1; then
@@ -30,11 +36,11 @@ install() {
     fi
 
     echo "==> Installiere Dokumentation nach ${DOCS_DIR}..."
-    cp -u "${SCRIPT_DIR}/docs/"*.md "${DOCS_DIR}/"
+    install -m 644 "${SCRIPT_DIR}/docs/"*.md "${DOCS_DIR}/"
 
     echo "==> Installiere Systemd User Units..."
-    cp -u "${SCRIPT_DIR}/systemd/check-updates.service" "${SYSTEMD_USER_DIR}/check-updates.service"
-    cp -u "${SCRIPT_DIR}/systemd/check-updates.timer" "${SYSTEMD_USER_DIR}/check-updates.timer"
+    install -m 644 "${SCRIPT_DIR}/systemd/check-updates.service" "${SYSTEMD_USER_DIR}/check-updates.service"
+    install -m 644 "${SCRIPT_DIR}/systemd/check-updates.timer" "${SYSTEMD_USER_DIR}/check-updates.timer"
 
     echo "==> Lade Systemd neu und aktiviere Timer..."
     systemctl --user daemon-reload
