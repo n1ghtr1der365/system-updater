@@ -139,7 +139,7 @@ fi
 # --- 4. Prüfen, ob ein Systemneustart erforderlich ist ---
 # Schnelle Vorprüfung auf distrospezifische Reboot-Indikatoren
 FAST_REBOOT_PENDING=0
-if [ -f /var/run/reboot-required ]; then
+if [ -f /var/run/reboot-required ] || [ -f /run/reboot-required ]; then
     FAST_REBOOT_PENDING=1
 elif [ -d /usr/lib/modules ] && [ ! -d "/usr/lib/modules/$(uname -r)" ]; then
     FAST_REBOOT_PENDING=1
@@ -165,6 +165,8 @@ if [ "$PACKAGES_UPDATED" -eq 1 ] || [ "$FAST_REBOOT_PENDING" -eq 1 ]; then
         fi
     elif command -v zypper &>/dev/null; then
         zypper needs-rebooting &>/dev/null || REBOOT_REQUIRED=1
+    elif command -v needrestart &>/dev/null; then
+        needrestart -k &>/dev/null || REBOOT_REQUIRED=1
     fi
     set -e
 
