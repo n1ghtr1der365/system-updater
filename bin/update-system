@@ -68,7 +68,7 @@ run_step() {
     set -e
 
     if [ "$status" -eq 0 ]; then
-        echo -e "${CLR_GREEN}╰── ✔ Fertig${CLR_RESET}"
+        echo -e "${CLR_GREEN}╰── Erledigt${CLR_RESET}"
     else
         echo -e "${CLR_RED}╰── ✘ Fehlgeschlagen (Code: ${status})${CLR_RESET}"
     fi
