@@ -22,13 +22,13 @@ usage() {
     exit 1
 }
 
-install() {
+do_install() {
     echo "==> Erstelle Zielverzeichnisse falls nötig..."
     mkdir -p "${BIN_DIR}" "${SYSTEMD_USER_DIR}" "${DOCS_DIR}"
 
     echo "==> Installiere Skripte nach ${BIN_DIR}..."
-    install -m 755 "${SCRIPT_DIR}/bin/check-updates.sh" "${BIN_DIR}/check-updates.sh"
-    install -m 755 "${SCRIPT_DIR}/bin/update-system" "${BIN_DIR}/update-system"
+    command install -m 755 "${SCRIPT_DIR}/bin/check-updates.sh" "${BIN_DIR}/check-updates.sh"
+    command install -m 755 "${SCRIPT_DIR}/bin/update-system" "${BIN_DIR}/update-system"
 
     # Falls fish vorhanden ist, ~/.local/bin zum PATH hinzufügen
     if command -v fish >/dev/null 2>&1; then
@@ -36,11 +36,11 @@ install() {
     fi
 
     echo "==> Installiere Dokumentation nach ${DOCS_DIR}..."
-    install -m 644 "${SCRIPT_DIR}/docs/"*.md "${DOCS_DIR}/"
+    command install -m 644 "${SCRIPT_DIR}/docs/"*.md "${DOCS_DIR}/"
 
     echo "==> Installiere Systemd User Units..."
-    install -m 644 "${SCRIPT_DIR}/systemd/check-updates.service" "${SYSTEMD_USER_DIR}/check-updates.service"
-    install -m 644 "${SCRIPT_DIR}/systemd/check-updates.timer" "${SYSTEMD_USER_DIR}/check-updates.timer"
+    command install -m 644 "${SCRIPT_DIR}/systemd/check-updates.service" "${SYSTEMD_USER_DIR}/check-updates.service"
+    command install -m 644 "${SCRIPT_DIR}/systemd/check-updates.timer" "${SYSTEMD_USER_DIR}/check-updates.timer"
 
     echo "==> Lade Systemd neu und aktiviere Timer..."
     systemctl --user daemon-reload
@@ -52,7 +52,7 @@ install() {
     systemctl --user list-timers check-updates.timer
 }
 
-uninstall() {
+do_uninstall() {
     echo "==> Deaktiviere Systemd-Timer..."
     systemctl --user disable --now check-updates.timer 2>/dev/null || true
     systemctl --user stop check-updates.service 2>/dev/null || true
@@ -73,7 +73,7 @@ uninstall() {
     echo "==> Deinstallation abgeschlossen."
 }
 
-status() {
+show_status() {
     echo "=== Timer-Status ==="
     systemctl --user list-timers check-updates.timer || true
     echo ""
@@ -85,13 +85,13 @@ ACTION="${1:-install}"
 
 case "$ACTION" in
     install)
-        install
+        do_install
         ;;
     uninstall)
-        uninstall
+        do_uninstall
         ;;
     status)
-        status
+        show_status
         ;;
     *)
         usage
