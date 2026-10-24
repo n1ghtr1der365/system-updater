@@ -106,5 +106,5 @@ fi
 # Footer
 echo ""
 echo -e "${CLR_CYAN}==========================================${CLR_RESET}"
-echo -e "${CLR_GREEN}  ✔ Fertig!${CLR_RESET} System ist auf dem neuesten Stand."
+echo -e "${CLR_GREEN}  ✔ Fertig!${CLR_RESET} System ist aktuell."
 echo -e "${CLR_CYAN}==========================================${CLR_RESET}"
