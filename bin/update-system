@@ -23,9 +23,12 @@ fi
 
 OVERALL_STATUS=0
 FAILED_STEPS=()
+PACKAGES_UPDATED=0
+CURRENT_LOG_FILE=""
 
 # --- Signal- & Fehlerbehandlung (Failsafes) ---
 on_interrupt() {
+    [ -n "${CURRENT_LOG_FILE:-}" ] && rm -f "$CURRENT_LOG_FILE"
     echo ""
     echo -e "${CLR_RED}╭── [ Abgebrochen ]${CLR_RESET}"
     echo -e "${CLR_RED}│  ⚠️  Aktualisierung wurde durch Benutzer oder Signal unterbrochen!${CLR_RESET}"
@@ -36,6 +39,7 @@ trap on_interrupt SIGINT SIGHUP SIGTERM
 
 on_error() {
     local exit_code=$?
+    [ -n "${CURRENT_LOG_FILE:-}" ] && rm -f "$CURRENT_LOG_FILE"
     if [ "$exit_code" -ne 0 ] && [ "$exit_code" -ne 130 ]; then
         echo ""
         echo -e "${CLR_RED}==========================================${CLR_RESET}"
@@ -68,24 +72,39 @@ run_step() {
     echo ""
     echo -e "${CLR_CYAN}╭── [ ${title} ]${CLR_RESET}"
 
+    local log_file
+    log_file=$(mktemp)
+    CURRENT_LOG_FILE="$log_file"
+
     set +e
     if sed --version 2>&1 | grep -q "GNU"; then
-        "$@" 2>&1 | sed -u "s/^/${CLR_GRAY}│  ${CLR_RESET}/"
+        "$@" 2>&1 | tee "$log_file" | sed -u "s/^/${CLR_GRAY}│  ${CLR_RESET}/"
     else
-        "$@" 2>&1 | sed "s/^/${CLR_GRAY}│  ${CLR_RESET}/"
+        "$@" 2>&1 | tee "$log_file" | sed "s/^/${CLR_GRAY}│  ${CLR_RESET}/"
     fi
     local status=${PIPESTATUS[0]}
     set -e
 
     if [ "$status" -eq 0 ]; then
         echo -e "${CLR_GREEN}╰── Erledigt${CLR_RESET}"
+        # Prüfen, ob tatsächlich Pakete aktualisiert wurden
+        if [[ "$title" != *"Paketlisten"* && "$title" != *"auffrischen"* ]]; then
+            if [ -s "$log_file" ] && ! grep -qiE "(nothing to (do|update)|nichts zu tun|all snaps up to date|alle snaps sind aktuell|0 upgraded, 0 newly installed|0 aktualisiert, 0 neu installiert|there is nothing to do|es gibt nichts zu tun|keine aktualisierungen|keine auszuführenden aktionen)" "$log_file"; then
+                PACKAGES_UPDATED=1
+            fi
+        fi
     elif [ "$status" -eq 130 ] || [ "$status" -eq 143 ]; then
+        rm -f "$log_file"
+        CURRENT_LOG_FILE=""
         on_interrupt
     else
         echo -e "${CLR_RED}╰── ✘ Fehlgeschlagen (Code: ${status})${CLR_RESET}"
         OVERALL_STATUS="$status"
         FAILED_STEPS+=("${title}")
     fi
+
+    rm -f "$log_file"
+    CURRENT_LOG_FILE=""
     return 0
 }
 
@@ -118,26 +137,44 @@ if command -v snap &>/dev/null; then
 fi
 
 # --- 4. Prüfen, ob ein Systemneustart erforderlich ist ---
-REBOOT_REQUIRED=0
-if command -v dnf5 &>/dev/null; then
-    DNF_NR_OUT=$(LC_ALL=C dnf5 needs-restarting -r 2>/dev/null) || REBOOT_REQUIRED=1
-elif command -v dnf &>/dev/null; then
-    DNF_NR_OUT=$(LC_ALL=C dnf needs-restarting -r 2>/dev/null) || {
-        [ -n "${DNF_NR_OUT:-}" ] && REBOOT_REQUIRED=1
-    }
-elif [ -f /var/run/reboot-required ]; then
-    REBOOT_REQUIRED=1
-elif command -v zypper &>/dev/null; then
-    zypper needs-rebooting &>/dev/null || REBOOT_REQUIRED=1
+# Schnelle Vorprüfung auf distrospezifische Reboot-Indikatoren
+FAST_REBOOT_PENDING=0
+if [ -f /var/run/reboot-required ]; then
+    FAST_REBOOT_PENDING=1
 elif [ -d /usr/lib/modules ] && [ ! -d "/usr/lib/modules/$(uname -r)" ]; then
-    REBOOT_REQUIRED=1
+    FAST_REBOOT_PENDING=1
 fi
 
-if [ "$REBOOT_REQUIRED" -eq 1 ]; then
+# Neustart-Prüfung nur ausführen, wenn tatsächlich Pakete aktualisiert wurden
+# oder bereits ein Neustart aussteht (verhindert Wartezeiten bei Systemen auf neuestem Stand).
+if [ "$PACKAGES_UPDATED" -eq 1 ] || [ "$FAST_REBOOT_PENDING" -eq 1 ]; then
     echo ""
-    echo -e "${CLR_YELLOW}╭── [ Neustart empfohlen ]${CLR_RESET}"
-    echo -e "${CLR_YELLOW}│  🔄 Kernel oder zentrale Systemdienste wurden aktualisiert.${CLR_RESET}"
-    echo -e "${CLR_YELLOW}╰── Bitte starte deinen Rechner bei Gelegenheit neu.${CLR_RESET}"
+    echo -e "${CLR_CYAN}╭── [ Systemstatus: Neustart-Prüfung ]${CLR_RESET}"
+    echo -e "${CLR_GRAY}│  Prüfe, ob aktualisierte Dienste oder Kernel einen Neustart erfordern...${CLR_RESET}"
+
+    REBOOT_REQUIRED=0
+    set +e
+    if [ "$FAST_REBOOT_PENDING" -eq 1 ]; then
+        REBOOT_REQUIRED=1
+    elif command -v dnf5 &>/dev/null; then
+        LC_ALL=C dnf5 needs-restarting -r &>/dev/null || REBOOT_REQUIRED=1
+    elif command -v dnf &>/dev/null; then
+        DNF_NR_OUT=$(LC_ALL=C dnf needs-restarting -r 2>/dev/null)
+        if [ $? -ne 0 ] && [ -n "$DNF_NR_OUT" ]; then
+            REBOOT_REQUIRED=1
+        fi
+    elif command -v zypper &>/dev/null; then
+        zypper needs-rebooting &>/dev/null || REBOOT_REQUIRED=1
+    fi
+    set -e
+
+    if [ "$REBOOT_REQUIRED" -eq 1 ]; then
+        echo -e "${CLR_YELLOW}│  🔄 Kernel oder zentrale Systemdienste wurden aktualisiert.${CLR_RESET}"
+        echo -e "${CLR_YELLOW}╰── ⚠️  Neustart empfohlen (Bitte bei Gelegenheit neu starten)${CLR_RESET}"
+    else
+        echo -e "${CLR_GRAY}│  Alle Dienste laufen auf aktuellem Stand.${CLR_RESET}"
+        echo -e "${CLR_GREEN}╰── Erledigt${CLR_RESET}"
+    fi
 fi
 
 if [ "$OVERALL_STATUS" -ne 0 ]; then
