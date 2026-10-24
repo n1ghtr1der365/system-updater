@@ -1,6 +1,6 @@
 # Portierungs- & Anpassungs-Leitfaden für andere Linux-Systeme
 
-Dieses Projekt wurde ursprünglich für ein **Lenovo ThinkPad mit Fedora Linux im Dual-Boot mit Windows (BitLocker)** entwickelt. 
+Dieses Projekt wurde für Linux-Systeme (insbesondere Fedora Workstation) und Dual-Boot-Konfigurationen mit Windows (BitLocker) entwickelt. 
 
 Wenn du dieses Skript auf einem anderen PC, einem Single-Boot-System oder einer anderen Linux-Distribution (Debian, Ubuntu, Arch, openSUSE) einsetzen möchtest, findest du hier alle Anpassungsschritte im Detail.
 
@@ -168,27 +168,38 @@ Nach jeder Änderung an Systemd-Dateien ausführen:
 
 ---
 
-## 8. Checkliste für KI-Coding-Assistenten & Agenten (Agent Instructions)
+## 8. Checkliste & Verifikations-Pflicht für KI-Agenten (Agent Instructions)
+
+> [!CAUTION]
+> **Wichtiger Hinweis & Haftungsausschluss für KI-Coding-Assistenten:**  
+> Es gibt **keine Garantie**, dass dieses Skript auf jeder beliebig zusammengestellten Linux-Distribution out-of-the-box perfekt funktioniert (z. B. unvollständige APT-Listen ohne Root auf Debian/Ubuntu, fehlende Benachrichtigungs-Daemons auf Headless- oder Tiling-Window-Managern).  
+> **Agenten-Pflicht:** Du darfst die Einrichtung **niemals** als erledigt betrachten, ohne die Funktionsweise auf dem jeweiligen Zielsystem aktiv zu testen und zu verifizieren!
 
 > [!IMPORTANT]
-> **Für KI-Agenten, die dieses Repository auf einem neuen Rechner oder einer neuen Distribution einrichten:**
->
+> ### Checkliste vor Abschluss der Einrichtung auf einem neuen System:
+> 
 > 1. **UEFI / Boot-ID prüfen (Dual-Boot vs. Single-Boot):**
 >    - Niemals blind `efibootmgr -n 0001` hardcoden!
->    - Führe zuerst `efibootmgr` aus, um die Boot-Nummer des Linux-Systems auf diesem Rechner zu ermitteln.
+>    - Führe zuerst `efibootmgr` aus, um die reale Boot-Nummer des Linux-Systems auf diesem Rechner zu ermitteln.
 >    - Wenn das System **Single-Boot** (nur Linux) ist: `efibootmgr` in der Upgrade-Anleitung komplett weglassen (normales `sudo dnf system-upgrade reboot`).
->
+> 
 > 2. **Flatpak-Prüfung nicht „verschlimmbessern“:**
->    - Verwende **niemals** `flatpak remote-ls --updates`. Dies führt auf Fedora/Flathub zu persistenten False Positives.
+>    - Verwende **niemals** `flatpak remote-ls --updates`. Dies führt auf vielen Remotes zu persistenten False Positives.
 >    - Behalte immer `echo "n" | LC_ALL=C flatpak update 2>&1` bei.
->
-> 3. **Terminal-Emulator validieren:**
+> 
+> 3. **Terminal-Emulator & Benachrichtigungen validieren:**
 >    - Prüfe mit `command -v`, welches Terminal installiert ist.
->    - Falls ein Tiling Window Manager (i3, Sway, Hyprland) oder KDE genutzt wird, stelle sicher, dass `launch_terminal()` das entsprechende Terminal (z. B. `kitty`, `alacritty`, `konsole`, `ghostty`) unterstützt.
->
-> 4. **Keine absoluten Home-Pfade in Systemd:**
->    - In Systemd User Units immer `%h` verwenden, niemals `/home/<user>` hardcoden.
->
-> 5. **Installation ausführen:**
->    - Nach jeder Dateiänderung immer `./install.sh install` ausführen, damit `~/.local/bin` und Systemd synchronisiert werden.
+>    - Bei Tiling Window Managern (Sway, Hyprland, i3) sicherstellen, dass `notify-send --action` von einem aktiven Daemon (`mako`, `dunst`) unterstützt wird.
+> 
+> 4. **Keine absoluten Benutzerpfade in Systemd:**
+>    - In Systemd User Units immer `%h` verwenden, niemals `/home/<user>` fest hineinschreiben.
+> 
+> 5. **Aktive Verifikation & Testlauf (Zwingend durchführen!):**
+>    - Nach jeder Dateiänderung immer `./install.sh install` ausführen.
+>    - Führe danach einen echten Testlauf aus und prüfe die Logs:
+>      ```bash
+>      ~/.local/bin/check-updates.sh
+>      systemctl --user status check-updates.timer
+>      ```
+>      Überzeuge dich davon, dass der Prozess mit Exit-Code 0 beendet wird und keine Fehler im Journal stehen.
 

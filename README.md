@@ -97,16 +97,26 @@ Siehe ausführliche Anleitung in [`docs/ANPASSUNG_ANDERES_LINUX_SYSTEM.md`](docs
 
 ---
 
-## Ergänzung: Firmware- & BIOS-Updates (ThinkPad & Dual-Boot)
+## Ergänzung: Firmware- & BIOS-Updates (Hardware & Dual-Boot)
 
 Das Skript kümmert sich vollautomatisch um Betriebssystem-Pakete (DNF5/RPM) sowie Desktop-Apps (Flatpak & Snap). Für hardwarenahe Firmware (UEFI/BIOS, SSDs, Kamera, Controller) gilt:
 
 - **Im Dual-Boot Setup (Windows + Linux):**  
-  Wenn du ab und zu in Windows bootest, übernimmt **Windows Update** bzw. **Lenovo Vantage** die BIOS- und Firmware-Aktualisierungen bereits vollautomatisch. Da die Firmware direkt in die Hardware-Chips geschrieben wird, ist sie betriebssystemübergreifend aktiv (Linux profitiert sofort davon).
+  Wenn du ab und zu in Windows bootest, übernimmt **Windows Update** bzw. das herstellereigene Update-Tool (z. B. Lenovo Vantage, Dell Command Update, HP Support Assistant) die BIOS- und Firmware-Aktualisierungen bereits vollautomatisch. Da die Firmware direkt in die Hardware-Chips geschrieben wird, ist sie betriebssystemübergreifend aktiv (Linux profitiert sofort davon).
 - **Prüfung unter Linux (optional, alle paar Monate):**  
   Solltest du längere Zeit rein auf Linux unterwegs sein, kannst du verfügbare Firmware-Updates manuell prüfen:
   ```bash
   fwupdmgr refresh && fwupdmgr get-updates
   ```
   *(Falls ein Update vorliegt: `fwupdmgr update` – immer mit angeschlossenem Netzteil ausführen!)*
+
+---
+
+## Haftungsausschluss & Verifikations-Hinweis (Disclaimer)
+
+> [!NOTE]
+> Dieses Projekt wird „wie es ist“ (as-is) ohne Gewährleistung bereitgestellt. Es gibt keine Garantie, dass alle Funktionen auf jeder beliebigen Linux-Distribution oder Desktop-Konfiguration out-of-the-box identisch funktionieren (beispielsweise erfordert die APT-Cache-Aktualisierung auf Debian/Ubuntu Root-Rechte, Minimal-Window-Manager benötigen oft manuelle Notification-Daemons).
+> 
+> **Wichtig für automatisierte Deployments / KI-Assistenten:**  
+> Bei der Einrichtung auf einem neuen Rechner oder einer neuen Distribution muss die Funktionalität immer aktiv getestet und verifiziert werden (`./install.sh status`, Testlauf von `check-updates.sh`, Terminal-Verifikation). Siehe [Leitfaden für Agenten](docs/ANPASSUNG_ANDERES_LINUX_SYSTEM.md#8-checkliste--verifikations-pflicht-für-ki-agenten-agent-instructions).
 
