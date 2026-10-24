@@ -39,19 +39,25 @@ elif command -v zypper &>/dev/null; then
 fi
 
 if [ -n "$DNF_BIN" ]; then
-    # DNF Exit-Code 100 bedeutet: Updates vorhanden
-    if ! "$DNF_BIN" check-upgrade --refresh >/dev/null 2>&1; then
-        EXIT_CODE=$?
-        if [ "$EXIT_CODE" -eq 100 ]; then
-            SYS_AVAILABLE=1
-            SYS_COUNT=$(LC_ALL=C "$DNF_BIN" check-upgrade -q 2>/dev/null | grep -E '^[a-zA-Z0-9._+-]+\.[a-z0-9_]+' | wc -l || true)
-            if [ "${SYS_COUNT:-0}" -eq 0 ]; then
-                SYS_COUNT=1
-            fi
+    # DNF Exit-Code 100 bedeutet: Updates vorhanden (in einem einzigen Durchlauf prüfen & zählen)
+    set +e
+    DNF_OUTPUT=$(LC_ALL=C "$DNF_BIN" check-upgrade -q --refresh 2>/dev/null)
+    EXIT_CODE=$?
+    set -e
+
+    if [ "$EXIT_CODE" -eq 100 ]; then
+        SYS_AVAILABLE=1
+        SYS_COUNT=$(echo "$DNF_OUTPUT" | grep -E '^[a-zA-Z0-9._+-]+\.[a-z0-9_]+' | wc -l || true)
+        if [ "${SYS_COUNT:-0}" -eq 0 ]; then
+            SYS_COUNT=1
         fi
     fi
 elif [ "$PKG_TYPE" = "DEB" ]; then
-    # apt-get -s upgrade simuliert ein Upgrade sprachunabhängig ohne root-Rechte
+    # HINWEIS zu Debian/Ubuntu (APT):
+    # 'apt-get -s upgrade' simuliert ein Upgrade sprachunabhängig ohne Root-Rechte,
+    # liest jedoch nur den lokalen Cache. Es findet neue Updates nur dann, wenn
+    # Paketlisten zuvor (z.B. durch unattended-upgrades oder apt-daily) aktualisiert wurden,
+    # da 'apt update' zwingend Root-Rechte verlangt.
     APT_UPGRADABLE=$(LC_ALL=C apt-get -s upgrade 2>/dev/null | grep -oP '^\d+(?= upgraded)' || echo 0)
     if [ "${APT_UPGRADABLE:-0}" -gt 0 ]; then
         SYS_AVAILABLE=1
@@ -80,10 +86,11 @@ FLATPAK_COUNT=0
 if command -v flatpak &>/dev/null; then
     FLATPAK_OUTPUT=$(echo "n" | LC_ALL=C flatpak update 2>&1 || true)
     if ! echo "$FLATPAK_OUTPUT" | grep -iqE "nothing to (update|do)"; then
-        FLATPAK_AVAILABLE=1
-        FLATPAK_COUNT=$(echo "$FLATPAK_OUTPUT" | grep -E '^[[:space:]]*[0-9]+\.' | wc -l || true)
-        if [ "${FLATPAK_COUNT:-0}" -eq 0 ]; then
-            FLATPAK_COUNT=1
+        # Nur als Update werten, wenn tatsächlich nummerierte Paket-Zeilen existieren (verhindert Fehlalarme bei Fehlern/Locks)
+        NUM_UPDATES=$(echo "$FLATPAK_OUTPUT" | grep -E '^[[:space:]]*[0-9]+\.' | wc -l || true)
+        if [ "${NUM_UPDATES:-0}" -gt 0 ]; then
+            FLATPAK_AVAILABLE=1
+            FLATPAK_COUNT="$NUM_UPDATES"
         fi
     fi
 fi
