@@ -166,7 +166,7 @@ if [ "$PACKAGES_UPDATED" -eq 1 ] || [ "$FAST_REBOOT_PENDING" -eq 1 ]; then
     elif command -v zypper &>/dev/null; then
         zypper needs-rebooting &>/dev/null || REBOOT_REQUIRED=1
     elif command -v needrestart &>/dev/null; then
-        needrestart -k &>/dev/null || REBOOT_REQUIRED=1
+        sudo needrestart -p -k &>/dev/null || REBOOT_REQUIRED=1
     fi
     set -e
 
