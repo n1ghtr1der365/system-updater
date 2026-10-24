@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Manuelles 1-Klick-Update für Terminal (DNF5/DNF/APT + Flatpak + Snap)
+# Manuelles 1-Klick-Update für Terminal (DNF5/DNF/APT/Pacman/Zypper + Flatpak + Snap)
 set -euo pipefail
 
 # --- Terminal-Farben & Stile (nur bei interaktivem Terminal) ---

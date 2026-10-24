@@ -1,5 +1,5 @@
 [Unit]
-Description=Prüfung auf verfügbare Software-Aktualisierungen (Fedora & Flatpak)
+Description=Prüfung auf verfügbare Software-Aktualisierungen (System, Flatpak & Snap)
 After=graphical-session.target
 
 [Service]

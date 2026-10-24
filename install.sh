@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installation / Setup Skript für den Fedora System-Updater
+# Installation / Setup Skript für den Universal Linux System-Updater
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

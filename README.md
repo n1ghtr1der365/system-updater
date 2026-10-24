@@ -1,12 +1,23 @@
-# Fedora System Updater & Upgrade Manager
+# Universal Linux System Updater & Upgrade Manager
 
-Ein schlankes, intelligentes und dual-boot-sicheres Update-System für Fedora Linux (Workstation) mit nativer Flatpak-Unterstützung und Sprachunabhängigkeit (Deutsch/Englisch).
+Ein schlankes, modulares und dual-boot-sicheres Update-System für moderne Linux-Distributionen (Fedora, Ubuntu/Debian, Arch Linux, openSUSE) mit nativer Flatpak- und Snap-Unterstützung, intelligenter Neustart-Prüfung und vollständiger Sprachunabhängigkeit (Deutsch/Englisch).
 
 ---
 
 ## Projektübersicht
 
-Dieses Projekt automatisiert die regelmäßige Aktualisierung von Fedora Linux (RPM / DNF5) und Flatpak-Applikationen, ohne störende Hintergrundblockaden zu verursachen oder Dual-Boot-Systeme (insbesondere mit BitLocker auf Windows) bei Hauptversionsupgrades zu gefährden.
+Dieses Projekt automatisiert und vereinheitlicht die regelmäßige Aktualisierung von Linux-Systemen und Desktop-Applikationen. Es verhindert störende Hintergrundblockaden, schützt Dual-Boot-Konfigurationen (insbesondere mit Windows BitLocker) bei Versions-Upgrades und bietet ein konsistentes, sicheres Terminal-Interface.
+
+### Kompatibilitäts-Matrix
+
+| Distribution | Nativer Paketmanager | Desktop-Apps | Neustart-Erkennung | Upgrade-Prüfung |
+| :--- | :--- | :--- | :--- | :--- |
+| **Fedora / RHEL** | DNF5 / DNF4 | Flatpak & Snap | `dnf5 needs-restarting -r` | Bodhi API (z. B. F44 ➔ F45) |
+| **Ubuntu / Debian / Mint** | APT (`apt-get`) | Flatpak & Snap | `/run/reboot-required` & `needrestart` | `do-release-upgrade` (siehe Guide) |
+| **Arch Linux / Manjaro** | Pacman | Flatpak & Snap | `/usr/lib/modules/$(uname -r)` | Rolling Release (kontinuierlich) |
+| **openSUSE** | Zypper | Flatpak & Snap | `zypper needs-rebooting` | Distribution-Upgrade (Leap/Tumbleweed) |
+
+---
 
 ### Projektstruktur
 
@@ -15,108 +26,101 @@ system-updater/
 ├── README.md                              # Projektdokumentation & Architektur
 ├── install.sh                             # Installations-, Deinstallations- & Status-Skript
 ├── bin/
-│   ├── check-updates.sh                  # Hauptskript: Prüfung, Benachrichtigung & GUI-Trigger
-│   └── update-system                     # 1-Klick-Terminal-Befehl für manuelle Updates
+│   ├── check-updates.sh                  # Hintergrundprüfung, Benachrichtigung & GUI-Trigger
+│   └── update-system                     # Universeller 1-Klick-Terminal-Befehl für Updates
 ├── systemd/
 │   ├── check-updates.service             # Systemd User Service (oneshot)
 │   └── check-updates.timer               # Systemd User Timer (täglich 18:00 Uhr mit Nachholfunktion)
 └── docs/
-    ├── Fedora_Versions_Upgrade_Anleitung.md  # Dual-Boot spezifische Anleitung für Hauptversions-Upgrades
-    └── ANPASSUNG_ANDERES_LINUX_SYSTEM.md     # Leitfaden für andere Distros (Ubuntu, Arch, etc.) & Single-Boot
+    ├── Fedora_Versions_Upgrade_Anleitung.md  # Dual-Boot-spezifische Anleitung für Hauptversions-Upgrades
+    └── ANPASSUNG_ANDERES_LINUX_SYSTEM.md     # Leitfaden für andere Distros & Single-Boot
 ```
 
 ---
 
-## Komponenten und Funktionsweise
+## Kernkomponenten und Funktionsweise
 
-### 1. `check-updates.sh` (Automatische Hintergrundprüfung)
-Wird täglich durch den Systemd-User-Timer aufgerufen und führt folgende Schritte aus:
-1. **Netzwerk-Check:** Wartet nach dem Aufwachen aus dem Standby/Deep-Sleep bis zu 20 Sekunden auf eine aktive WLAN-Verbindung. Ist kein Internet da, bricht das Skript still ab (`exit 0`), ohne Fehlermeldungen zu werfen.
-2. **DNF5 / RPM-Prüfung:** Prüft via `dnf5 check-upgrade --refresh` auf native Pakete. Nutzt den Standard-Exit-Code 100 von DNF, um verfügbare Updates zu erkennen, und zählt diese sprachneutral mit `LC_ALL=C`.
-3. **Flatpak-Prüfung:** Prüft installierte Desktop-Apps sprachneutral über `echo "n" | LC_ALL=C flatpak update` und filtert temporäre Locks oder Verbindungsfehler zuverlässig heraus.
-4. **Terminal-Erkennung:** Unterstützt out-of-the-box Ptyxis, GNOME Terminal, Ghostty, Konsole, XFCE Terminal und xterm.
-5. **Interaktive Benachrichtigung & Failsafes:** Sendet eine Desktop-Meldung via `notify-send` (abgesichert mit 5-Minuten-Timeout gegen Hänger im GNOME-Tray) mit den Buttons *„Jetzt aktualisieren“* und *„Später“*.
-   - Bei Klick auf *„Jetzt aktualisieren“* wird `update-system` in einem geschützten Terminal mit Live-Fortschritt und Passwort-Eingabe geöffnet.
-   - **Failsafe:** Bei Erfolg schließt sich das Fenster nach 5 Sekunden automatisch (inkl. Hinweis, falls ein Neustart wegen Kernel-/System-Updates empfohlen wird). Tritt jedoch ein Fehler auf oder bricht das Update ab, bleibt das Terminalfenster dauerhaft geöffnet (`read Enter`) und meldet den Fehlercode rot hervorhebend, damit nichts verloren geht.
-6. **Fedora Versions-Upgrade Check (Bodhi API):**
-   - Prüft maximal einmal alle 7 Tage gegen die offizielle Fedora Bodhi API (`bodhi.fedoraproject.org`), ob eine neuere Hauptversion (z. B. Fedora 45 bei aktuellem Fedora 44) als `current` freigegeben ist.
-   - Bietet einen Aktionsbutton *„Anleitung öffnen“*, der die Dual-Boot-Schritt-für-Schritt-Anleitung (sprachunabhängig via `xdg-user-dir DOCUMENTS`) anzeigt.
-
-### 2. `update-system` (Manueller CLI-Befehl)
-Ein praktischer Helper-Befehl im Terminal, um jederzeit ohne Nachdenken das gesamte System (DNF5 + Flatpak + Snap) mit einem einzigen Befehl zu aktualisieren. Schlägt ein einzelner Paketmanager fehl, laufen die übrigen (z. B. Flatpak) trotzdem durch und der Fehler wird am Ende zusammengefasst. Zudem prüft das Skript via `needs-restarting -r`, ob nach Kernel- oder Core-Updates ein Neustart erforderlich ist:
+### 1. `bin/update-system` (Universeller 1-Klick-Terminal-Befehl)
+Der zentrale Befehl im Terminal, um das gesamte System mit einem einzigen Aufruf sicher und übersichtlich zu aktualisieren:
 ```bash
 update-system
 ```
+**Features & Highlights:**
+- **Automatische Paketmanager-Erkennung:** Erkennt dynamisch, ob DNF5, DNF, APT, Pacman oder Zypper installiert ist, und führt anschließend Flatpak- und Snap-Updates aus.
+- **Konsistentes Modul-Design:** Jeder Schritt wird visuell sauber formatiert (`╭── [ Modul ] ... ╰── Erledigt`).
+- **Intelligente Neustart-Prüfung (0s Wartezeit bei aktuellem System):**
+  - Erkennt automatisch, ob tatsächlich Pakete aktualisiert wurden.
+  - Sind alle Pakete bereits auf dem neuesten Stand, wird der zeitintensive Prozess-Scan **komplett übersprungen** – das Skript endet sofort ohne Pause.
+  - Wurden Kern- oder Systemkomponenten aktualisiert, startet die sichtbare Prüfung (`╭── [ Systemstatus: Neustart-Prüfung ]`) mit dem passenden Werkzeug der Distribution (`needs-restarting`, `/run/reboot-required`, `needrestart`, `zypper` oder Kernel-Modul-Abgleich).
+- **Failsafe & Signal-Handling:** Fängt Abbrüche (`Ctrl+C` / `SIGINT`, `SIGTERM`, `SIGHUP`) sauber ab, räumt temporäre Logdateien rückstandslos auf und fasst fehlgeschlagene Schritte übersichtlich zusammen.
+
+### 2. `bin/check-updates.sh` (Automatische Hintergrundprüfung)
+Wird täglich durch den Systemd-User-Timer aufgerufen und führt eine geräuschlose Prüfung im Hintergrund durch:
+1. **Standby- & WLAN-Puffer:** Wartet nach dem Aufklappen des Laptops bzw. Aufwachen aus dem Deep-Sleep bis zu 20 Sekunden auf eine aktive Verbindung, um Fehlalarme ohne Internetverbindung still abzufangen (`exit 0`).
+2. **Paket-Prüfung:** Zählt native Systemupdates (DNF5, DNF, APT, Pacman, Zypper) sprachneutral mit `LC_ALL=C`.
+3. **Flatpak-Prüfung ohne False Positives:** Verwendet `echo "n" | LC_ALL=C flatpak update 2>&1` mit Zeilenzählung statt fehleranfälligem `remote-ls`.
+4. **Snap-Prüfung:** Erkennt ausstehende Snap-Aktualisierungen.
+5. **Universal-Terminal-Erkennung:** Öffnet bei Bedarf automatisch das installierte Terminal (Ptyxis, GNOME Terminal, Ghostty, Konsole, XFCE Terminal, xterm).
+6. **Desktop-Benachrichtigung (`notify-send`):**
+   - Interaktive Buttons *„Jetzt aktualisieren“* und *„Später“* mit 5-Minuten-Timeout gegen Festfrieren im Desktop-Tray.
+   - **Terminal-Failsafe:** Bei Klick auf *„Jetzt aktualisieren“* schließt sich das Terminal nach erfolgreichem Update nach 5 Sekunden automatisch. Tritt jedoch ein Fehler auf oder bricht das Update ab, bleibt das Terminalfenster geöffnet (`read Enter`), damit Fehlermeldungen nicht verloren gehen.
+7. **Fedora Versions-Upgrade Check (Bodhi API):**
+   - Prüft wöchentlich gegen die Bodhi API (`bodhi.fedoraproject.org`), ob ein neues Fedora-Hauptversion-Release (z. B. Fedora 45 bei installiertem Fedora 44) als `current` freigegeben ist.
+   - Bietet einen Direkt-Button *„Anleitung öffnen“*, der die passende Schritt-für-Schritt-Anleitung anzeigt. Auf Nicht-Fedora-Systemen wird dieser Block automatisch übersprungen.
 
 ### 3. Systemd User Timer & Service
-- **Timer (`check-updates.timer`):** Startet täglich um 18:00 Uhr.
-- **Randomized Delay (`RandomizedDelaySec=5min`):** Verhindert Lastspitzen auf Update-Servern.
-- **Persistent (`Persistent=true`):** War das Notebook um 18:00 Uhr zugeklappt oder ausgeschaltet, wird die Prüfung sofort nach dem nächsten Aufwachen nachgeholt.
-- Läuft als User-Service (`systemctl --user`), wodurch direkter Zugriff auf DBus, Benachrichtigungen und Wayland/X11-Sitzungen gewährleistet ist. Verwendet `%h` für maximale Benutzerunabhängigkeit.
-
----
-
-## Besonderheiten & Dual-Boot / BitLocker Absicherung
-
-- **Resilient nach Standby:** Verhindert Fehlalarme beim Aufklappen des Laptops durch die intelligente Ping-Warteschleife.
-- **Zuverlässige Flatpak-Erkennung:** Verwendet `echo "n" | LC_ALL=C flatpak update` statt `flatpak remote-ls --updates`. Dies verhindert False Positives (Metadaten-Ref-Bumps trotz identischer App-Versionen) und garantiert Sprachunabhängigkeit.
-- **Keine Hintergrund-Blockaden:** Updates werden nie heimlich im Hintergrund ohne Root-Passwort eingespielt. Der Nutzer behält die Kontrolle, sieht im Ptyxis-Terminal genau was passiert und kann sein Passwort sicher eingeben.
-- **Bodhi-API Direktabfrage:** Statt unzuverlässiger Heuristiken fragt ein Python-Einzeiler direkt den Release-Status von Fedora ab.
-- **Dual-Boot mit Windows BitLocker:**
-  - Auf Geräten mit BitLocker startet das UEFI standardmäßig in den Windows Boot Manager (`Boot0000`).
-  - Ein normales `dnf system-upgrade reboot` würde in Windows neustarten und das Upgrade abbrechen.
-  - Die integrierte Anleitung erklärt die Lösung mit `sudo efibootmgr -n 0001`, wodurch der Laptop *einmalig* in Fedora bootet, das Upgrade ausführt und danach die Bootreihenfolge für Windows unangetastet lässt.
+- **Timer (`check-updates.timer`):** Startet standardmäßig täglich um 18:00 Uhr (`OnCalendar=*-*-* 18:00:00`).
+- **Lastspitzen-Schutz (`RandomizedDelaySec=5min`):** Verhindert gleichzeitige Anfragen an Update-Server.
+- **Nachholfunktion (`Persistent=true`):** War das System zur geplanten Zeit ausgeschaltet oder im Standby, wird die Prüfung beim nächsten Start automatisch nachgeholt.
+- **Benutzerunabhängig:** Läuft im User-Space (`systemctl --user`), nutzt `%h` anstelle absoluter Pfade und hat direkten Zugriff auf Desktop-Benachrichtigungen.
 
 ---
 
 ## Installation & Verwaltung
 
 ```bash
-# Projekt installieren und Timer aktivieren:
+# Projekt installieren und Systemd-Timer aktivieren:
 ./install.sh install
 
-# Status prüfen (Timer & letzter Lauf):
+# Status prüfen (Timer, nächster Lauf, Binaries):
 ./install.sh status
 
-# Deinstallieren:
-./uninstall.sh
-# (oder: ./install.sh uninstall)
+# Deinstallieren (entfernt Binaries und Systemd-Units):
+./install.sh uninstall
 ```
 
 ---
 
-## Portierung auf andere Distributionen & Rechner
+## Dual-Boot & Windows BitLocker Absicherung
 
-Siehe ausführliche Anleitung in [`docs/ANPASSUNG_ANDERES_LINUX_SYSTEM.md`](docs/ANPASSUNG_ANDERES_LINUX_SYSTEM.md):
-- Single-Boot vs. Dual-Boot Anpassungen (`efibootmgr`)
-- Ubuntu / Debian (`apt` & `do-release-upgrade`)
-- Arch Linux (`pacman`)
-- openSUSE (`zypper`)
-- Andere Terminal-Emulatoren und Desktop-Umgebungen
-- **Checkliste für KI-Agenten & Assistenten:** Wichtige Fallstricke (Boot-IDs, Flatpak-Filter) für automatisierte Setups auf Fremdrechnern
+Auf Dual-Boot-Systemen (insbesondere mit Windows BitLocker) besteht bei Hauptversions-Upgrades die Gefahr, dass ein automatischer Neustart direkt in Windows bootet und das Upgrade abbricht:
+- **Lösung:** Das Skript dokumentiert und unterstützt den einmaligen UEFI-Bootaufruf mit `efibootmgr`:
+  ```bash
+  sudo efibootmgr -n <Linux-Boot-ID> && sudo dnf system-upgrade reboot
+  ```
+- Dadurch bootet das Gerät genau einmal in Linux, schließt das Distributions-Upgrade ab und behält danach die reguläre Bootreihenfolge für Windows unangetastet bei.
+- Detaillierte Schritt-für-Schritt-Anleitungen befinden sich in:
+  - [`docs/Fedora_Versions_Upgrade_Anleitung.md`](docs/Fedora_Versions_Upgrade_Anleitung.md)
+  - [`docs/ANPASSUNG_ANDERES_LINUX_SYSTEM.md`](docs/ANPASSUNG_ANDERES_LINUX_SYSTEM.md)
 
 ---
 
-## Ergänzung: Firmware- & BIOS-Updates (Hardware & Dual-Boot)
+## Firmware- & BIOS-Updates (`fwupd`)
 
-Das Skript kümmert sich vollautomatisch um Betriebssystem-Pakete (DNF5/RPM) sowie Desktop-Apps (Flatpak & Snap). Für hardwarenahe Firmware (UEFI/BIOS, SSDs, Kamera, Controller) gilt:
-
-- **Im Dual-Boot Setup (Windows + Linux):**  
-  Wenn du ab und zu in Windows bootest, übernimmt **Windows Update** bzw. das herstellereigene Update-Tool (z. B. Lenovo Vantage, Dell Command Update, HP Support Assistant) die BIOS- und Firmware-Aktualisierungen bereits vollautomatisch. Da die Firmware direkt in die Hardware-Chips geschrieben wird, ist sie betriebssystemübergreifend aktiv (Linux profitiert sofort davon).
-- **Prüfung unter Linux (optional, alle paar Monate):**  
-  Solltest du längere Zeit rein auf Linux unterwegs sein, kannst du verfügbare Firmware-Updates manuell prüfen:
+Das Skript aktualisiert Betriebssystempakete und Desktop-Anwendungen. Hardware-nahe Firmware (UEFI, Controller, SSDs) wird wie folgt gehandhabt:
+- **Im Dual-Boot (Windows + Linux):** Werden Windows Update oder OEM-Tools (Lenovo Vantage, Dell Command, HP Support Assistant) genutzt, flashen diese Firmware-Updates direkt auf die Chips. Linux profitiert beim nächsten Start automatisch davon.
+- **Manuelle Prüfung unter Linux:**
   ```bash
   fwupdmgr refresh && fwupdmgr get-updates
   ```
-  *(Falls ein Update vorliegt: `fwupdmgr update` – immer mit angeschlossenem Netzteil ausführen!)*
+  *(Falls Aktualisierungen vorliegen: `fwupdmgr update` immer mit angeschlossenem Netzteil ausführen).*
 
 ---
 
-## Haftungsausschluss & Verifikations-Hinweis (Disclaimer)
+## Haftungsausschluss & Verifikations-Pflicht für KI-Agenten
 
 > [!NOTE]
-> Dieses Projekt wird „wie es ist“ (as-is) ohne Gewährleistung bereitgestellt. Es gibt keine Garantie, dass alle Funktionen auf jeder beliebigen Linux-Distribution oder Desktop-Konfiguration out-of-the-box identisch funktionieren (beispielsweise erfordert die APT-Cache-Aktualisierung auf Debian/Ubuntu Root-Rechte, Minimal-Window-Manager benötigen oft manuelle Notification-Daemons).
-> 
+> Dieses Projekt wird „wie es ist“ (as-is) ohne Gewährleistung bereitgestellt. Es gibt keine Garantie, dass alle Funktionen auf jeder beliebigen Linux-Distribution oder individuellen Desktop-Konfiguration out-of-the-box identisch funktionieren (beispielsweise erfordern einige Distributionen Root-Rechte zum Aktualisieren von Paketlisten, minimale Window-Manager benötigen separate Notification-Daemons).
+>
 > **Wichtig für automatisierte Deployments / KI-Assistenten:**  
-> Bei der Einrichtung auf einem neuen Rechner oder einer neuen Distribution muss die Funktionalität immer aktiv getestet und verifiziert werden (`./install.sh status`, Testlauf von `check-updates.sh`, Terminal-Verifikation). Siehe [Leitfaden für Agenten](docs/ANPASSUNG_ANDERES_LINUX_SYSTEM.md#8-checkliste--verifikations-pflicht-für-ki-agenten-agent-instructions).
-
+> Bei der Einrichtung auf einem neuen System muss die Funktionalität immer aktiv getestet und verifiziert werden (`./install.sh status`, Testlauf von `check-updates.sh`, Terminal-Verifikation). Siehe [Leitfaden für Agenten](docs/ANPASSUNG_ANDERES_LINUX_SYSTEM.md#8-checkliste--verifikations-pflicht-für-ki-agenten-agent-instructions).

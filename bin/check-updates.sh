@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Update-Prüfung & Interaktive Benachrichtigung (Sprachunabhängig: DE/EN)
-# Unterstützt Fedora (DNF5/DNF) und Flatpak
+# Unterstützt Fedora, Debian/Ubuntu, Arch Linux, openSUSE + Flatpak & Snap
 
 set -euo pipefail
 
