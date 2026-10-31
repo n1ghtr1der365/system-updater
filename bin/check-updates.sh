@@ -145,9 +145,9 @@ if [ "$SYS_AVAILABLE" -eq 1 ] || [ "$FLATPAK_AVAILABLE" -eq 1 ]; then
             if \"\$UPDATE_BIN\"; then
                 REBOOT_HINT=0
                 if command -v dnf5 &>/dev/null; then
-                    DNF_NR_OUT=\$(LC_ALL=C dnf5 needs-restarting -r 2>/dev/null) || REBOOT_HINT=1
+                    DNF_NR_OUT=\$(LC_ALL=C dnf5 --disablerepo='*' needs-restarting -r 2>/dev/null) || REBOOT_HINT=1
                 elif command -v dnf &>/dev/null; then
-                    DNF_NR_OUT=\$(LC_ALL=C dnf needs-restarting -r 2>/dev/null) || { [ -n \"\${DNF_NR_OUT:-}\" ] && REBOOT_HINT=1; }
+                    DNF_NR_OUT=\$(LC_ALL=C dnf --disablerepo='*' needs-restarting -r 2>/dev/null) || { [ -n \"\${DNF_NR_OUT:-}\" ] && REBOOT_HINT=1; }
                 elif [ -f /var/run/reboot-required ] || [ -f /run/reboot-required ]; then
                     REBOOT_HINT=1
                 fi
@@ -230,7 +230,13 @@ except Exception:
                         DOCS_DIR="${HOME}/Documents"
                     fi
                 fi
-                DOC_FILE="${DOCS_DIR}/Fedora_Versions_Upgrade_Anleitung.md"
+                DOC_FILE="${HOME}/.local/share/system-updater/docs/Fedora_Versions_Upgrade_Anleitung.md"
+                if [ ! -f "$DOC_FILE" ]; then
+                    DOC_FILE="${DOCS_DIR}/Fedora_Versions_Upgrade_Anleitung.md"
+                fi
+                if [ ! -f "$DOC_FILE" ]; then
+                    DOC_FILE="${DOCS_DIR}/Programmier-Projekte/system-updater/docs/Fedora_Versions_Upgrade_Anleitung.md"
+                fi
                 if [ ! -f "$DOC_FILE" ]; then
                     DOC_FILE="${DOCS_DIR}/Projekte/system-updater/docs/Fedora_Versions_Upgrade_Anleitung.md"
                 fi

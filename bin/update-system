@@ -157,9 +157,9 @@ if [ "$PACKAGES_UPDATED" -eq 1 ] || [ "$FAST_REBOOT_PENDING" -eq 1 ]; then
     if [ "$FAST_REBOOT_PENDING" -eq 1 ]; then
         REBOOT_REQUIRED=1
     elif command -v dnf5 &>/dev/null; then
-        LC_ALL=C dnf5 needs-restarting -r &>/dev/null || REBOOT_REQUIRED=1
+        LC_ALL=C dnf5 --disablerepo='*' needs-restarting -r &>/dev/null || REBOOT_REQUIRED=1
     elif command -v dnf &>/dev/null; then
-        DNF_NR_OUT=$(LC_ALL=C dnf needs-restarting -r 2>/dev/null)
+        DNF_NR_OUT=$(LC_ALL=C dnf --disablerepo='*' needs-restarting -r 2>/dev/null)
         if [ $? -ne 0 ] && [ -n "$DNF_NR_OUT" ]; then
             REBOOT_REQUIRED=1
         fi

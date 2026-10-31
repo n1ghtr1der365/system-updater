@@ -12,7 +12,7 @@ Dieses Projekt automatisiert und vereinheitlicht die regelmäßige Aktualisierun
 
 | Distribution | Nativer Paketmanager | Desktop-Apps | Neustart-Erkennung | Upgrade-Prüfung |
 | :--- | :--- | :--- | :--- | :--- |
-| **Fedora / RHEL** | DNF5 / DNF4 | Flatpak & Snap | `dnf5 needs-restarting -r` | Bodhi API (z. B. F44 ➔ F45) |
+| **Fedora / RHEL** | DNF5 / DNF4 | Flatpak & Snap | `dnf5 --disablerepo='*' needs-restarting -r` | Bodhi API (z. B. F44 ➔ F45) |
 | **Ubuntu / Debian / Mint** | APT (`apt-get`) | Flatpak & Snap | `/run/reboot-required` & `needrestart` | `do-release-upgrade` (siehe Guide) |
 | **Arch Linux / Manjaro** | Pacman | Flatpak & Snap | `/usr/lib/modules/$(uname -r)` | Rolling Release (kontinuierlich) |
 | **openSUSE** | Zypper | Flatpak & Snap | `zypper needs-rebooting` | Distribution-Upgrade (Leap/Tumbleweed) |

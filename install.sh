@@ -5,6 +5,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BIN_DIR="${HOME}/.local/bin"
 SYSTEMD_USER_DIR="${HOME}/.config/systemd/user"
+SHARE_DOCS_DIR="${HOME}/.local/share/system-updater/docs"
 DOCS_DIR="$(xdg-user-dir DOCUMENTS 2>/dev/null || true)"
 if [ -z "$DOCS_DIR" ] || [ "$DOCS_DIR" = "$HOME" ]; then
     if [ -d "${HOME}/Dokumente" ]; then
@@ -24,7 +25,7 @@ usage() {
 
 do_install() {
     echo "==> Erstelle Zielverzeichnisse falls nötig..."
-    mkdir -p "${BIN_DIR}" "${SYSTEMD_USER_DIR}" "${DOCS_DIR}"
+    mkdir -p "${BIN_DIR}" "${SYSTEMD_USER_DIR}" "${SHARE_DOCS_DIR}"
 
     echo "==> Installiere Skripte nach ${BIN_DIR}..."
     command install -m 755 "${SCRIPT_DIR}/bin/check-updates.sh" "${BIN_DIR}/check-updates.sh"
@@ -35,8 +36,8 @@ do_install() {
         fish -c "fish_add_path -U '${BIN_DIR}'" 2>/dev/null || true
     fi
 
-    echo "==> Installiere Dokumentation nach ${DOCS_DIR}..."
-    command install -m 644 "${SCRIPT_DIR}/docs/"*.md "${DOCS_DIR}/"
+    echo "==> Installiere Dokumentation nach ${SHARE_DOCS_DIR}..."
+    command install -m 644 "${SCRIPT_DIR}/docs/"*.md "${SHARE_DOCS_DIR}/"
 
     echo "==> Installiere Systemd User Units..."
     command install -m 644 "${SCRIPT_DIR}/systemd/check-updates.service" "${SYSTEMD_USER_DIR}/check-updates.service"
@@ -65,6 +66,7 @@ do_uninstall() {
     rm -f "${BIN_DIR}/check-updates.sh" "${BIN_DIR}/update-system"
 
     echo "==> Entferne installierte Dokumentation..."
+    rm -rf "${HOME}/.local/share/system-updater"
     rm -f "${DOCS_DIR}/Fedora_Versions_Upgrade_Anleitung.md" "${DOCS_DIR}/ANPASSUNG_ANDERES_LINUX_SYSTEM.md"
 
     echo "==> Entferne Cache-Dateien..."
