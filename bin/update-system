@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Manuelles 1-Klick-Update für Terminal (DNF5/DNF/APT/Pacman/Zypper + Flatpak + Snap)
+# Universal one-command Linux updater (DNF5/DNF/APT/Pacman/Zypper + Flatpak + Snap)
 set -euo pipefail
 
-# --- Terminal-Farben & Stile (nur bei interaktivem Terminal) ---
+# --- Terminal colors & styles (interactive terminals only, respects NO_COLOR) ---
 if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
     CLR_RESET=$'\e[0m'
     CLR_BOLD=$'\e[1m'
@@ -26,13 +26,13 @@ FAILED_STEPS=()
 PACKAGES_UPDATED=0
 CURRENT_LOG_FILE=""
 
-# --- Signal- & Fehlerbehandlung (Failsafes) ---
+# --- Signal & error handling ---
 on_interrupt() {
     [ -n "${CURRENT_LOG_FILE:-}" ] && rm -f "$CURRENT_LOG_FILE"
     echo ""
-    echo -e "${CLR_RED}╭── [ Abgebrochen ]${CLR_RESET}"
-    echo -e "${CLR_RED}│  ⚠️  Aktualisierung wurde durch Benutzer oder Signal unterbrochen!${CLR_RESET}"
-    echo -e "${CLR_RED}╰── Nicht abgeschlossene Schritte können jederzeit mit 'update-system' fortgesetzt werden.${CLR_RESET}"
+    echo -e "${CLR_RED}╭── [ Interrupted ]${CLR_RESET}"
+    echo -e "${CLR_RED}│  Update was interrupted by user or signal.${CLR_RESET}"
+    echo -e "${CLR_RED}╰── Resume unfinished steps anytime by running 'update-system'.${CLR_RESET}"
     exit 130
 }
 trap on_interrupt SIGINT SIGHUP SIGTERM
@@ -43,7 +43,7 @@ on_error() {
     if [ "$exit_code" -ne 0 ] && [ "$exit_code" -ne 130 ]; then
         echo ""
         echo -e "${CLR_RED}==========================================${CLR_RESET}"
-        echo -e "${CLR_RED}  Aktualisierung mit Fehlern beendet! (Code: ${exit_code})${CLR_RESET}"
+        echo -e "${CLR_RED}  Update finished with errors (code: ${exit_code})${CLR_RESET}"
         if [ "${#FAILED_STEPS[@]}" -gt 0 ]; then
             for step in "${FAILED_STEPS[@]}"; do
                 echo -e "${CLR_RED}  ✘ ${step}${CLR_RESET}"
@@ -56,18 +56,20 @@ trap on_error EXIT
 
 # Header
 echo -e "${CLR_CYAN}==========================================${CLR_RESET}"
-echo -e "${CLR_BOLD}  Starte System- und App-Aktualisierung   ${CLR_RESET}"
+echo -e "${CLR_BOLD}  Starting System & Application Update    ${CLR_RESET}"
 echo -e "${CLR_CYAN}==========================================${CLR_RESET}"
 
-# Sudo vorab abfragen, damit die Passwortabfrage nicht die Formatierung zerschneidet
+# Pre-authenticate sudo so the password prompt does not break box formatting
 if [ "${EUID:-$(id -u)}" -ne 0 ]; then
     sudo -v
 fi
 
-# Hilfsfunktion für formatierte Abschnitte
+# Helper for formatted step output
+# Usage: run_step <track_changes:0|1> <title> <command...>
 run_step() {
-    local title="$1"
-    shift
+    local track_changes="$1"
+    local title="$2"
+    shift 2
 
     echo ""
     echo -e "${CLR_CYAN}╭── [ ${title} ]${CLR_RESET}"
@@ -86,9 +88,8 @@ run_step() {
     set -e
 
     if [ "$status" -eq 0 ]; then
-        echo -e "${CLR_GREEN}╰── Erledigt${CLR_RESET}"
-        # Prüfen, ob tatsächlich Pakete aktualisiert wurden
-        if [[ "$title" != *"Paketlisten"* && "$title" != *"auffrischen"* ]]; then
+        echo -e "${CLR_GREEN}╰── Done${CLR_RESET}"
+        if [ "$track_changes" -eq 1 ]; then
             if [ -s "$log_file" ] && ! grep -qiE "(nothing to (do|update)|nichts zu tun|all snaps up to date|alle snaps sind aktuell|0 upgraded, 0 newly installed|0 aktualisiert, 0 neu installiert|there is nothing to do|es gibt nichts zu tun|keine aktualisierungen|keine auszuführenden aktionen)" "$log_file"; then
                 PACKAGES_UPDATED=1
             fi
@@ -98,7 +99,7 @@ run_step() {
         CURRENT_LOG_FILE=""
         on_interrupt
     else
-        echo -e "${CLR_RED}╰── ✘ Fehlgeschlagen (Code: ${status})${CLR_RESET}"
+        echo -e "${CLR_RED}╰── ✘ Failed (code: ${status})${CLR_RESET}"
         OVERALL_STATUS="$status"
         FAILED_STEPS+=("${title}")
     fi
@@ -108,36 +109,36 @@ run_step() {
     return 0
 }
 
-# --- 1. Native Paketmanager erkennen & aktualisieren ---
+# --- 1. Detect and upgrade native package manager ---
 if command -v dnf5 &>/dev/null; then
-    run_step "DNF5: System aktualisieren" sudo dnf5 upgrade --refresh -y
+    run_step 1 "DNF5: Upgrading system packages" sudo dnf5 upgrade --refresh -y
 elif command -v dnf &>/dev/null; then
-    run_step "DNF: System aktualisieren" sudo dnf upgrade --refresh -y
+    run_step 1 "DNF: Upgrading system packages" sudo dnf upgrade --refresh -y
 elif command -v apt-get &>/dev/null; then
-    run_step "APT: Paketlisten aktualisieren" sudo apt-get update
-    run_step "APT: Pakete aktualisieren" sudo apt-get upgrade -y
+    run_step 0 "APT: Refreshing package lists" sudo apt-get update
+    run_step 1 "APT: Upgrading packages" sudo apt-get upgrade -y
 elif command -v apt &>/dev/null; then
-    run_step "APT: Paketlisten aktualisieren" sudo apt update
-    run_step "APT: Pakete aktualisieren" sudo apt upgrade -y
+    run_step 0 "APT: Refreshing package lists" sudo apt update
+    run_step 1 "APT: Upgrading packages" sudo apt upgrade -y
 elif command -v pacman &>/dev/null; then
-    run_step "Pacman: System aktualisieren" sudo pacman -Syu --noconfirm
+    run_step 1 "Pacman: Upgrading system packages" sudo pacman -Syu --noconfirm
 elif command -v zypper &>/dev/null; then
-    run_step "Zypper: Repositories auffrischen" sudo zypper refresh
-    run_step "Zypper: Pakete aktualisieren" sudo zypper update -y
+    run_step 0 "Zypper: Refreshing repositories" sudo zypper refresh
+    run_step 1 "Zypper: Upgrading packages" sudo zypper update -y
 fi
 
-# --- 2. Flatpak aktualisieren falls installiert ---
+# --- 2. Update Flatpak apps if installed ---
 if command -v flatpak &>/dev/null; then
-    run_step "Flatpak: Apps aktualisieren" flatpak update -y
+    run_step 1 "Flatpak: Updating applications" flatpak update -y
 fi
 
-# --- 3. Snap aktualisieren falls installiert ---
+# --- 3. Update Snap packages if installed ---
 if command -v snap &>/dev/null; then
-    run_step "Snap: Pakete aktualisieren" sudo snap refresh
+    run_step 1 "Snap: Refreshing packages" sudo snap refresh
 fi
 
-# --- 4. Prüfen, ob ein Systemneustart erforderlich ist ---
-# Schnelle Vorprüfung auf distrospezifische Reboot-Indikatoren
+# --- 4. Smart reboot-required check ---
+# Fast pre-check for instant distro reboot indicators
 FAST_REBOOT_PENDING=0
 if [ -f /var/run/reboot-required ] || [ -f /run/reboot-required ]; then
     FAST_REBOOT_PENDING=1
@@ -145,12 +146,11 @@ elif [ -d /usr/lib/modules ] && [ ! -d "/usr/lib/modules/$(uname -r)" ]; then
     FAST_REBOOT_PENDING=1
 fi
 
-# Neustart-Prüfung nur ausführen, wenn tatsächlich Pakete aktualisiert wurden
-# oder bereits ein Neustart aussteht (verhindert Wartezeiten bei Systemen auf neuestem Stand).
+# Only run slower reboot checks if packages were actually updated or a reboot is already pending
 if [ "$PACKAGES_UPDATED" -eq 1 ] || [ "$FAST_REBOOT_PENDING" -eq 1 ]; then
     echo ""
-    echo -e "${CLR_CYAN}╭── [ Systemstatus: Neustart-Prüfung ]${CLR_RESET}"
-    echo -e "${CLR_GRAY}│  Prüfe, ob aktualisierte Dienste oder Kernel einen Neustart erfordern...${CLR_RESET}"
+    echo -e "${CLR_CYAN}╭── [ System Status: Reboot Check ]${CLR_RESET}"
+    echo -e "${CLR_GRAY}│  Checking whether updated kernel or core services require a reboot...${CLR_RESET}"
 
     REBOOT_REQUIRED=0
     set +e
@@ -159,8 +159,8 @@ if [ "$PACKAGES_UPDATED" -eq 1 ] || [ "$FAST_REBOOT_PENDING" -eq 1 ]; then
     elif command -v dnf5 &>/dev/null; then
         LC_ALL=C dnf5 --disablerepo='*' needs-restarting -r &>/dev/null || REBOOT_REQUIRED=1
     elif command -v dnf &>/dev/null; then
-        DNF_NR_OUT=$(LC_ALL=C dnf --disablerepo='*' needs-restarting -r 2>/dev/null)
-        if [ $? -ne 0 ] && [ -n "$DNF_NR_OUT" ]; then
+        DNF_NR_OUT=""
+        if ! DNF_NR_OUT=$(LC_ALL=C dnf --disablerepo='*' needs-restarting -r 2>/dev/null) && [ -n "$DNF_NR_OUT" ]; then
             REBOOT_REQUIRED=1
         fi
     elif command -v zypper &>/dev/null; then
@@ -171,11 +171,11 @@ if [ "$PACKAGES_UPDATED" -eq 1 ] || [ "$FAST_REBOOT_PENDING" -eq 1 ]; then
     set -e
 
     if [ "$REBOOT_REQUIRED" -eq 1 ]; then
-        echo -e "${CLR_YELLOW}│  🔄 Kernel oder zentrale Systemdienste wurden aktualisiert.${CLR_RESET}"
-        echo -e "${CLR_YELLOW}╰── ⚠️  Neustart empfohlen (Bitte bei Gelegenheit neu starten)${CLR_RESET}"
+        echo -e "${CLR_YELLOW}│  Kernel or core system services were updated.${CLR_RESET}"
+        echo -e "${CLR_YELLOW}╰── Reboot recommended at your convenience.${CLR_RESET}"
     else
-        echo -e "${CLR_GRAY}│  Alle Dienste laufen auf aktuellem Stand.${CLR_RESET}"
-        echo -e "${CLR_GREEN}╰── Erledigt${CLR_RESET}"
+        echo -e "${CLR_GRAY}│  All services are running up to date.${CLR_RESET}"
+        echo -e "${CLR_GREEN}╰── Done${CLR_RESET}"
     fi
 fi
 
@@ -186,5 +186,5 @@ fi
 # Footer
 echo ""
 echo -e "${CLR_CYAN}==========================================${CLR_RESET}"
-echo -e "${CLR_GREEN}  ✔ Fertig!${CLR_RESET} System ist aktuell."
+echo -e "${CLR_GREEN}  ✔ Complete!${CLR_RESET} System is up to date."
 echo -e "${CLR_CYAN}==========================================${CLR_RESET}"

@@ -1,5 +1,5 @@
 [Unit]
-Description=Prüfung auf verfügbare Software-Aktualisierungen (System, Flatpak & Snap)
+Description=Check for available software updates (System, Flatpak & Snap)
 After=graphical-session.target
 
 [Service]

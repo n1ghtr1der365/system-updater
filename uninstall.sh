@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deinstallations-Skript für den System-Updater
+# Uninstall wrapper for system-updater
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

@@ -1,12 +1,12 @@
 [Unit]
-Description=Regelmäßige Prüfung auf Software-Aktualisierungen (Täglich um 18:00 Uhr)
+Description=Periodic check for available software updates (Daily at 18:00)
 
 [Timer]
-# Prüft täglich um 18:00 Uhr (oder beim nächsten Aufwachen danach)
+# Run daily at 18:00 (or on the next wake-up if missed)
 OnCalendar=*-*-* 18:00:00
-# Zufällige Verzögerung bis zu 5 Minuten, um Lastspitzen zu vermeiden
+# Randomize start time by up to 5 minutes to avoid thundering herd
 RandomizedDelaySec=5min
-# Nachholen, falls der Laptop um 18:00 Uhr aus oder im Deep Sleep war
+# Catch up if the machine was powered off or suspended at 18:00
 Persistent=true
 
 [Install]
