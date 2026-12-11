@@ -5,19 +5,22 @@
 set -euo pipefail
 
 # 1. Wait for network connectivity (up to 20s after resume from suspend)
+check_reachability() {
+    if command -v curl &>/dev/null; then
+        curl -fsS --max-time 3 --head https://fedoraproject.org &>/dev/null && return 0
+    fi
+    ping -c 1 -W 2 1.1.1.1 &>/dev/null
+}
+
 is_online() {
     if command -v nm-online &>/dev/null; then
         nm-online -q -t 20 && return 0
+        # NetworkManager may not manage the active link; do one quick reachability check
+        check_reachability && return 0
+        return 1
     fi
     for _ in {1..10}; do
-        if command -v curl &>/dev/null; then
-            if curl -fsS --max-time 3 --head https://fedoraproject.org &>/dev/null; then
-                return 0
-            fi
-        fi
-        if ping -c 1 -W 2 1.1.1.1 &>/dev/null; then
-            return 0
-        fi
+        check_reachability && return 0
         sleep 2
     done
     return 1
@@ -104,8 +107,8 @@ SNAP_COUNT=0
 if command -v snap &>/dev/null; then
     SNAP_OUTPUT=$(LC_ALL=C snap refresh --list 2>&1 || true)
     if ! printf '%s\n' "$SNAP_OUTPUT" | grep -iqE "(all snaps up to date|^error:)"; then
-        # Skip the header row ("Name  Version  Rev  Size  Publisher  Notes") and count package rows
-        NUM_SNAPS=$(printf '%s\n' "$SNAP_OUTPUT" | awk 'NR>1 && NF>0 {count++} END {print count+0}')
+        # Verify the header row starts with "Name" before counting package rows
+        NUM_SNAPS=$(printf '%s\n' "$SNAP_OUTPUT" | awk 'NR==1 { if ($1 != "Name") exit; next } NF>0 { count++ } END { print count+0 }')
         if [ "${NUM_SNAPS:-0}" -gt 0 ]; then
             SNAP_AVAILABLE=1
             SNAP_COUNT="$NUM_SNAPS"

@@ -41,6 +41,9 @@ do_install() {
 
     echo ""
     echo "==> Installation complete!"
+    if [[ ":${PATH}:" != *":${BIN_DIR}:"* ]]; then
+        echo "    Note: '${BIN_DIR}' is not in your PATH. Add 'export PATH=\"\$HOME/.local/bin:\$PATH\"' to your shell profile."
+    fi
     echo "    Timer status:"
     systemctl --user list-timers check-updates.timer
 }
